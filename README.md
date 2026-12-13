@@ -1,0 +1,108 @@
+# Food Delivery — Backend
+
+Course project for "Software Documentation and Design Patterns" at Lviv Polytechnic National University (project 8, food delivery service).
+
+The project lives in two repositories:
+
+| Repository | Contents |
+| --- | --- |
+| **prog-1** (this one) | NestJS REST API, database, local infrastructure |
+| [prog-1-front](https://github.com/VitaliiDTS/prog-1-front) | Next.js web app |
+
+## Tech stack
+
+- Node.js 24 LTS (22.12 or newer), TypeScript 6
+- NestJS 12 (ESM), Vitest, Supertest
+- PostgreSQL 18 in Docker; Prisma ORM 7 arrives with the catalog
+- Mailpit as a local SMTP server for notifications
+- dependency-cruiser to enforce module boundaries
+- GitHub Actions on every push and pull request
+
+## Prerequisites
+
+- [Node.js](https://nodejs.org/) 24 LTS. The repository has an `.nvmrc`, so `nvm use` picks the right version.
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) for PostgreSQL and Mailpit.
+- Git.
+
+## Getting started
+
+```bash
+git clone https://github.com/VitaliiDTS/prog-1.git
+cd prog-1
+nvm use
+npm install
+cp .env.example .env
+docker compose up -d
+npm run start:dev
+```
+
+Open <http://localhost:3001/api/health>. You should see `{"status":"ok", ...}`.
+
+Mailpit inbox: <http://localhost:8025>.
+
+If port 5432 is already taken by a local PostgreSQL, set `POSTGRES_PORT=5433` in `.env` before `docker compose up -d`.
+
+To run the web app as well, follow the README in [prog-1-front](https://github.com/VitaliiDTS/prog-1-front).
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run start:dev` | Starts the API in watch mode |
+| `npm test` | Unit tests (`src/**/*.spec.ts`) |
+| `npm run test:e2e` | End-to-end tests against the whole app (`test/**/*.e2e-spec.ts`) |
+| `npm run typecheck` | TypeScript type check |
+| `npm run lint` | oxlint |
+| `npm run depcruise` | Module boundary check |
+| `npm run build` | Production build into `dist/` |
+
+CI runs the same checks (`.github/workflows/ci.yml`).
+
+## Architecture
+
+The backend is a modular monolith: one NestJS app and one database, split into modules with explicit boundaries.
+
+```text
+src/
+├─ main.ts            entry point
+├─ app.module.ts      root module
+├─ app.setup.ts       /api prefix and CORS, shared by main.ts and e2e tests
+└─ health/            GET /api/health
+```
+
+Planned modules:
+
+| Module | Responsibility | Design patterns |
+| --- | --- | --- |
+| `common` | Money, GeoPoint, Caller, platform settings, auth guards | |
+| `prisma` | Database access | |
+| `events` | Domain events | |
+| `identity` | Sign-up, sign-in, users and roles | |
+| `catalog` | Restaurants, menus, combo meals | Composite |
+| `geo` | Routes via OSRM | Adapter |
+| `payment` | Payments via a mock bank | Adapter |
+| `loyalty` | Bonus points, regular customers, premium | |
+| `ordering` | Orders and checkout | Facade, Builder, State, Strategy, Decorator |
+| `delivery` | Dispatch, courier assignment, tracking | Observer, Strategy |
+| `notification` | In-app and email notifications | Observer, Factory Method |
+| `review` | Reviews and ratings | |
+
+Inside a module: `*.controller.ts` → `*.service.ts` and facades → `domain/` (entities and patterns, no NestJS or Prisma) ← `infrastructure/` (Prisma repositories, adapters).
+
+`.dependency-cruiser.cjs` enforces the boundaries:
+
+- a module may only depend on the modules listed for it, so there are no cycles;
+- `domain/`, `pricing/`, `payment/` and `infrastructure/` are private to their module;
+- `domain/` code never imports NestJS or Prisma.
+
+## Roadmap
+
+- [ ] **v0.1** Project skeleton, Docker Compose, CI, module boundaries
+- [ ] Catalog with Prisma and the first migration
+- [ ] Sign-up, sign-in, JWT and roles
+- [ ] **v0.4** Checkout
+- [ ] Order lifecycle and notifications
+- [ ] **v0.6** Delivery and live tracking
+- [ ] Customer account and loyalty
+- [ ] **v0.8** Admin panel
+- [ ] **v1.0** Integration tests and API docs
