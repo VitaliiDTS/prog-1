@@ -13,7 +13,8 @@ The project lives in two repositories:
 
 - Node.js 24 LTS (22.12 or newer), TypeScript 6
 - NestJS 12 (ESM), Vitest, Supertest
-- PostgreSQL 18 in Docker; Prisma ORM 7 arrives with the catalog
+- PostgreSQL 18 in Docker, Prisma ORM 7 with the `pg` driver adapter
+- Zod schemas for configuration and request validation
 - Mailpit as a local SMTP server for notifications
 - dependency-cruiser to enforce module boundaries
 - GitHub Actions on every push and pull request
@@ -33,10 +34,14 @@ nvm use
 npm install
 cp .env.example .env
 docker compose up -d
+npm run db:deploy
+npm run db:seed
 npm run start:dev
 ```
 
 Open <http://localhost:3001/api/health>. You should see `{"status":"ok", ...}`.
+
+Then try the catalog: <http://localhost:3001/api/restaurants?lat=49.8419&lng=24.0315&sort=eta>.
 
 Mailpit inbox: <http://localhost:8025>.
 
@@ -55,8 +60,26 @@ To run the web app as well, follow the README in [prog-1-front](https://github.c
 | `npm run lint` | oxlint |
 | `npm run depcruise` | Module boundary check |
 | `npm run build` | Production build into `dist/` |
+| `npm run db:deploy` | Applies migrations to the database |
+| `npm run db:migrate` | Creates a migration after a schema change |
+| `npm run db:check` | Fails if the migrations and `schema.prisma` disagree |
+| `npm run db:seed` | Fills the catalog with restaurants in Lviv |
+| `npm run db:studio` | Opens Prisma Studio |
 
 CI runs the same checks (`.github/workflows/ci.yml`).
+
+## API
+
+All routes start with `/api`.
+
+| Method | Route | Description |
+| --- | --- | --- |
+| GET | `/health` | Health check |
+| GET | `/cuisines` | Cuisines for the catalog filter |
+| GET | `/restaurants` | Restaurants. Filters: `cuisine` (slug), `priceLevel` (1–3), `q` (name). With `lat` and `lng` each restaurant gets a delivery estimate, and `maxEta` and `sort=eta` become available |
+| GET | `/restaurants/:id` | A restaurant with its menu. Combo prices come from the Composite. Accepts `lat` and `lng` |
+
+Money is returned as a decimal string in UAH, for example `"185.00"`.
 
 ## Architecture
 
@@ -66,11 +89,18 @@ The backend is a modular monolith: one NestJS app and one database, split into m
 src/
 ├─ main.ts            entry point
 ├─ app.module.ts      root module
-├─ app.setup.ts       /api prefix and CORS, shared by main.ts and e2e tests
-└─ health/            GET /api/health
+├─ app.setup.ts       /api prefix, CORS and validation, shared by main.ts and e2e tests
+├─ health/            GET /api/health
+├─ common/            env schema, Money, GeoPoint
+├─ prisma/            PrismaService
+└─ catalog/           restaurants, menus and combo meals
+prisma/
+├─ schema.prisma
+├─ migrations/
+└─ seed.ts
 ```
 
-Planned modules:
+Modules:
 
 | Module | Responsibility | Design patterns |
 | --- | --- | --- |
@@ -97,8 +127,8 @@ Inside a module: `*.controller.ts` → `*.service.ts` and facades → `domain/` 
 
 ## Roadmap
 
-- [ ] **v0.1** Project skeleton, Docker Compose, CI, module boundaries
-- [ ] Catalog with Prisma and the first migration
+- [x] **v0.1** Project skeleton, Docker Compose, CI, module boundaries
+- [x] Catalog with Prisma and the first migration
 - [ ] Sign-up, sign-in, JWT and roles
 - [ ] **v0.4** Checkout
 - [ ] Order lifecycle and notifications
