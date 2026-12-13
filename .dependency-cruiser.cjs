@@ -1,6 +1,6 @@
 const ALLOWED = {
   common: [],
-  prisma: [],
+  prisma: ['common'],
   events: ['common'],
   health: ['common', 'prisma'],
   identity: ['common', 'prisma'],
@@ -79,6 +79,7 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: ['node_modules'] },
+    exclude: { path: '^src/generated/' },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.json' },
     enhancedResolveOptions: {

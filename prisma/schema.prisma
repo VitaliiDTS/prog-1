@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MenuComponentType {
+  ITEM
+  COMBO
+
+  @@map("menu_component_type")
+}
+
+model Cuisine {
+  id          String              @id @default(uuid()) @db.Uuid
+  name        String              @unique
+  slug        String              @unique
+  restaurants RestaurantCuisine[]
+
+  @@map("cuisines")
+}
+
+model Restaurant {
+  id               String              @id @default(uuid()) @db.Uuid
+  name             String
+  description      String              @default("")
+  address          String
+  lat              Decimal             @db.Decimal(9, 6)
+  lng              Decimal             @db.Decimal(9, 6)
+  priceLevel       Int                 @map("price_level") @db.SmallInt
+  minOrder         Decimal             @map("min_order") @db.Decimal(10, 2)
+  deliveryRadiusKm Decimal             @map("delivery_radius_km") @db.Decimal(5, 2)
+  avgPrepMinutes   Int                 @map("avg_prep_minutes")
+  isOpen           Boolean             @default(true) @map("is_open")
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  cuisines         RestaurantCuisine[]
+  sections         MenuSection[]
+  components       MenuComponent[]
+
+  @@map("restaurants")
+}
+
+model RestaurantCuisine {
+  restaurantId String     @map("restaurant_id") @db.Uuid
+  cuisineId    String     @map("cuisine_id") @db.Uuid
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  cuisine      Cuisine    @relation(fields: [cuisineId], references: [id], onDelete: Cascade)
+
+  @@id([restaurantId, cuisineId])
+  @@index([cuisineId])
+  @@map("restaurant_cuisines")
+}
+
+model MenuSection {
+  id           String          @id @default(uuid()) @db.Uuid
+  restaurantId String          @map("restaurant_id") @db.Uuid
+  name         String
+  position     Int             @default(0)
+  restaurant   Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  components   MenuComponent[]
+
+  @@index([restaurantId])
+  @@map("menu_sections")
+}
+
+model MenuComponent {
+  id              String            @id @default(uuid()) @db.Uuid
+  restaurantId    String            @map("restaurant_id") @db.Uuid
+  sectionId       String?           @map("section_id") @db.Uuid
+  type            MenuComponentType
+  name            String
+  description     String            @default("")
+  price           Decimal?          @db.Decimal(10, 2)
+  discountPercent Int               @default(0) @map("discount_percent") @db.SmallInt
+  available       Boolean           @default(true)
+  position        Int               @default(0)
+  restaurant      Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  section         MenuSection?      @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  parts           ComboComponent[]  @relation("ComboParts")
+  partOf          ComboComponent[]  @relation("ComboPartOf")
+
+  @@index([restaurantId])
+  @@index([sectionId])
+  @@map("menu_components")
+}
+
+model ComboComponent {
+  comboId     String        @map("combo_id") @db.Uuid
+  componentId String        @map("component_id") @db.Uuid
+  qty         Int
+  combo       MenuComponent @relation("ComboParts", fields: [comboId], references: [id], onDelete: Cascade)
+  component   MenuComponent @relation("ComboPartOf", fields: [componentId], references: [id], onDelete: NoAction)
+
+  @@id([comboId, componentId])
+  @@index([componentId])
+  @@map("combo_components")
+}

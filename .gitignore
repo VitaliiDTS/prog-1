@@ -7,6 +7,7 @@
 /out-tsc
 /*.tsbuildinfo
 /coverage
+/src/generated
 
 /node_modules
 
