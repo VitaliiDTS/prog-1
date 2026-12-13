@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { CatalogModule } from './catalog/catalog.module.js';
 import { validateEnv } from './common/env.js';
 import { HealthModule } from './health/health.module.js';
 
@@ -7,6 +8,7 @@ import { HealthModule } from './health/health.module.js';
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     HealthModule,
+    CatalogModule,
   ],
 })
 export class AppModule {}
