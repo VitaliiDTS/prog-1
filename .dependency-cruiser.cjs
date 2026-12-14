@@ -23,14 +23,17 @@ const ALLOWED = {
 };
 
 const MODULES = Object.keys(ALLOWED);
-const INTERNAL = '(domain|pricing|payment|infrastructure)';
+const GENERATED = '^src/generated/';
 
 const moduleRules = Object.entries(ALLOWED).map(([name, allowed]) => ({
   name: `module-${name}`,
   severity: 'error',
   comment: `${name} may only depend on: ${allowed.join(', ') || 'nothing'}`,
   from: { path: `^src/${name}/` },
-  to: { path: '^src/', pathNot: `^src/(${[name, ...allowed].join('|')})/` },
+  to: {
+    path: '^src/',
+    pathNot: `^src/(${[name, ...allowed, 'generated'].join('|')})/`,
+  },
 }));
 
 module.exports = {
@@ -39,7 +42,10 @@ module.exports = {
       name: 'unknown-module',
       severity: 'error',
       comment: 'Every folder in src/ must be listed in ALLOWED',
-      from: { path: '^src/[^/]+/', pathNot: `^src/(${MODULES.join('|')})/` },
+      from: {
+        path: '^src/[^/]+/',
+        pathNot: `^src/(${[...MODULES, 'generated'].join('|')})/`,
+      },
       to: {},
     },
     ...moduleRules,
@@ -48,17 +54,32 @@ module.exports = {
       severity: 'error',
       comment: 'Other modules may only import the root files of a module',
       from: { path: '^src/([^/]+)/' },
-      to: { path: `^src/[^/]+/${INTERNAL}/`, pathNot: '^src/$1/' },
+      to: { path: '^src/[^/]+/[^/]+/', pathNot: '^src/($1|generated)/' },
     },
     {
       name: 'root-internals',
       severity: 'error',
       comment: 'Root files may only import the root files of a module',
       from: { path: '^src/[^/]+\\.ts$' },
-      to: { path: `^src/[^/]+/${INTERNAL}/` },
+      to: { path: '^src/[^/]+/[^/]+/' },
+    },
+    {
+      name: 'generated-client',
+      severity: 'error',
+      comment:
+        'Only PrismaService and infrastructure code use the Prisma client',
+      from: { pathNot: '^src/(prisma|[^/]+/infrastructure)/' },
+      to: { path: GENERATED },
     },
     {
       name: 'pure-domain',
+      severity: 'error',
+      comment: 'Domain code depends only on its own domain folder and common',
+      from: { path: '^src/([^/]+)/domain/' },
+      to: { path: '^src/', pathNot: '^src/($1/domain|common)/' },
+    },
+    {
+      name: 'pure-domain-packages',
       severity: 'error',
       comment: 'Domain code must not depend on NestJS or Prisma',
       from: { path: '^src/[^/]+/domain/' },
@@ -78,8 +99,7 @@ module.exports = {
     },
   ],
   options: {
-    doNotFollow: { path: ['node_modules'] },
-    exclude: { path: '^src/generated/' },
+    doNotFollow: { path: ['node_modules', GENERATED] },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.json' },
     enhancedResolveOptions: {
