@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: delivery
       POSTGRES_DB: delivery
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
@@ -18,8 +18,8 @@ services:
   mailpit:
     image: axllent/mailpit:v1.35.1
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
 volumes:
   postgres-data:
