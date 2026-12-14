@@ -1,5 +1,9 @@
 import { Money } from '../../common/money.js';
-import { MenuComponent } from './menu-component.js';
+import { MenuComponent, type MenuComponentProps } from './menu-component.js';
+
+export interface ComboMealProps extends MenuComponentProps {
+  discountPercent?: number;
+}
 
 export interface ComboPart {
   readonly component: MenuComponent;
@@ -7,23 +11,16 @@ export interface ComboPart {
 }
 
 export class ComboMeal extends MenuComponent {
+  readonly discountPercent: number;
   private readonly parts: ComboPart[] = [];
 
-  constructor(
-    id: string,
-    name: string,
-    description: string,
-    readonly discountPercent: number,
-    private readonly available = true,
-  ) {
-    super(id, name, description);
-    if (
-      !Number.isInteger(discountPercent) ||
-      discountPercent < 0 ||
-      discountPercent > 100
-    ) {
-      throw new RangeError(`Discount must be 0..100: ${discountPercent}`);
+  constructor(props: ComboMealProps) {
+    super(props);
+    const discount = props.discountPercent ?? 0;
+    if (!Number.isInteger(discount) || discount < 0 || discount > 100) {
+      throw new RangeError(`Discount must be 0..100: ${discount}`);
     }
+    this.discountPercent = discount;
   }
 
   add(component: MenuComponent, quantity = 1): this {
@@ -33,7 +30,13 @@ export class ComboMeal extends MenuComponent {
     if (component === this || component.contains(this)) {
       throw new RangeError(`${this.name} cannot contain itself`);
     }
-    this.parts.push({ component, quantity });
+    const index = this.parts.findIndex((part) => part.component === component);
+    if (index === -1) {
+      this.parts.push(Object.freeze({ component, quantity }));
+    } else {
+      const total = this.parts[index].quantity + quantity;
+      this.parts[index] = Object.freeze({ component, quantity: total });
+    }
     return this;
   }
 

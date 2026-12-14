@@ -11,29 +11,24 @@ import type { ListRestaurantsQuery } from './catalog.schemas.js';
 import { CatalogService } from './catalog.service.js';
 import { ComboMeal } from './domain/combo-meal.js';
 import { MenuItem } from './domain/menu-item.js';
-import { Restaurant } from './domain/restaurant.js';
+import { Restaurant, type RestaurantProps } from './domain/restaurant.js';
 
 const rynokSquare = new GeoPoint(49.8419, 24.0315);
+const operaHouse = new GeoPoint(49.8441, 24.0262);
 
-const restaurant = (
-  id: string,
-  name: string,
-  location: GeoPoint,
-  avgPrepMinutes = 20,
-  deliveryRadiusKm = 3,
-) =>
+const restaurant = (overrides: Partial<RestaurantProps> & { id: string }) =>
   new Restaurant({
-    id,
-    name,
+    name: overrides.id,
     description: '',
     address: '',
-    location,
+    location: rynokSquare,
     cuisines: ['Pizza'],
     priceLevel: 2,
-    minOrder: Money.ofUah(150),
-    deliveryRadiusKm,
-    avgPrepMinutes,
+    minOrder: Money.parse('150'),
+    deliveryRadiusKm: 3,
+    avgPrepMinutes: 20,
     isOpen: true,
+    ...overrides,
   });
 
 class InMemoryCatalog extends CatalogRepository {
@@ -60,19 +55,33 @@ class InMemoryCatalog extends CatalogRepository {
   }
 }
 
+const atRynok = { lat: rynokSquare.lat, lng: rynokSquare.lng };
+
 const query = (overrides: Partial<ListRestaurantsQuery> = {}) =>
   ({ sort: 'name', ...overrides }) as ListRestaurantsQuery;
 
+const ids = (summaries: { id: string }[]) => summaries.map(({ id }) => id);
+
 describe('CatalogService', () => {
-  const near = restaurant('near', 'Near', new GeoPoint(49.8441, 24.0262), 30);
-  const nearest = restaurant('nearest', 'Nearest', rynokSquare, 15);
-  const far = restaurant('far', 'Far', new GeoPoint(49.8, 24.1));
+  const near = restaurant({
+    id: 'near',
+    location: operaHouse,
+    avgPrepMinutes: 30,
+  });
+  const nearest = restaurant({ id: 'nearest', avgPrepMinutes: 15 });
+  const far = restaurant({ id: 'far', location: new GeoPoint(49.8, 24.1) });
+  const fastButOutOfRange = restaurant({
+    id: 'tiny',
+    location: operaHouse,
+    avgPrepMinutes: 5,
+    deliveryRadiusKm: 0.1,
+  });
+  const closed = restaurant({ id: 'closed', avgPrepMinutes: 5, isOpen: false });
 
   it('passes filters to the repository', async () => {
     const repository = new InMemoryCatalog([]);
-    const service = new CatalogService(repository);
 
-    await service.listRestaurants(
+    await new CatalogService(repository).listRestaurants(
       query({ cuisine: 'pizza', priceLevel: 2, q: 'napoli' }),
     );
 
@@ -81,54 +90,72 @@ describe('CatalogService', () => {
     ]);
   });
 
-  it('leaves out delivery estimates without a location', async () => {
+  it('sorts by name and leaves out estimates without a location', async () => {
+    const service = new CatalogService(
+      new InMemoryCatalog([near, far, nearest]),
+    );
+
+    const result = await service.listRestaurants(query());
+
+    expect(ids(result)).toEqual(['far', 'near', 'nearest']);
+    expect(result[0].delivery).toBeNull();
+    expect(result[0].minOrder).toBe('150.00');
+  });
+
+  it('sorts by delivery time and puts restaurants that cannot deliver last', async () => {
+    const service = new CatalogService(
+      new InMemoryCatalog([far, fastButOutOfRange, closed, near, nearest]),
+    );
+
+    const result = await service.listRestaurants(
+      query({ ...atRynok, sort: 'eta' }),
+    );
+
+    expect(ids(result)).toEqual(['nearest', 'near', 'closed', 'tiny', 'far']);
+    expect(result.map((summary) => summary.delivery?.available)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('keeps only restaurants that can deliver within maxEta', async () => {
+    const service = new CatalogService(
+      new InMemoryCatalog([far, near, nearest, fastButOutOfRange, closed]),
+    );
+
+    const result = await service.listRestaurants(
+      query({ ...atRynok, maxEta: 30 }),
+    );
+
+    expect(ids(result)).toEqual(['nearest']);
+  });
+
+  it('reports delivery estimates for the customer location', async () => {
     const service = new CatalogService(new InMemoryCatalog([near]));
 
-    const [summary] = await service.listRestaurants(query());
+    const [summary] = await service.listRestaurants(query(atRynok));
 
-    expect(summary.delivery).toBeNull();
-    expect(summary.minOrder).toBe('150.00');
-  });
-
-  it('sorts by delivery time and puts restaurants out of range last', async () => {
-    const service = new CatalogService(
-      new InMemoryCatalog([far, near, nearest]),
-    );
-
-    const result = await service.listRestaurants(
-      query({ lat: rynokSquare.lat, lng: rynokSquare.lng, sort: 'eta' }),
-    );
-
-    expect(result.map((summary) => summary.id)).toEqual([
-      'nearest',
-      'near',
-      'far',
-    ]);
-    expect(result[2].delivery?.available).toBe(false);
-  });
-
-  it('drops restaurants slower than maxEta or out of range', async () => {
-    const fastButTooFar = restaurant(
-      'tiny',
-      'Tiny',
-      new GeoPoint(49.8441, 24.0262),
-      5,
-      0.1,
-    );
-    const service = new CatalogService(
-      new InMemoryCatalog([far, near, nearest, fastButTooFar]),
-    );
-
-    const result = await service.listRestaurants(
-      query({ lat: rynokSquare.lat, lng: rynokSquare.lng, maxEta: 30 }),
-    );
-
-    expect(result.map((summary) => summary.id)).toEqual(['nearest']);
+    expect(summary.delivery).toEqual({
+      available: true,
+      distanceKm: 0.5,
+      etaMinutes: 30 + 2 + 10,
+    });
   });
 
   it('returns the menu with combo prices from the Composite', async () => {
-    const fries = new MenuItem('fries', 'Fries', '', Money.ofUah(80));
-    const lunch = new ComboMeal('lunch', 'Lunch', '', 50).add(fries, 2);
+    const fries = new MenuItem({
+      id: 'fries',
+      name: 'Fries',
+      price: Money.parse('80'),
+    });
+    const lunch = new ComboMeal({
+      id: 'lunch',
+      name: 'Lunch',
+      discountPercent: 50,
+    }).add(fries, 2);
     const service = new CatalogService(
       new InMemoryCatalog(
         [],
@@ -144,8 +171,9 @@ describe('CatalogService', () => {
       ),
     );
 
-    const detail = await service.getRestaurant('near', {});
+    const detail = await service.getRestaurant('near', atRynok);
 
+    expect(detail.delivery?.etaMinutes).toBe(42);
     expect(detail.menu[0].components[0]).toMatchObject({
       type: 'COMBO',
       price: '80.00',

@@ -3,56 +3,73 @@ import { ComboMeal } from './combo-meal.js';
 import { MenuItem } from './menu-item.js';
 
 describe('ComboMeal', () => {
-  const burger = () => new MenuItem('burger', 'Burger', '', Money.ofUah(200));
-  const fries = () => new MenuItem('fries', 'Fries', '', Money.ofUah(80));
-  const cola = () => new MenuItem('cola', 'Cola', '', Money.ofUah(50));
+  const item = (id: string, price: string, available = true) =>
+    new MenuItem({ id, name: id, price: Money.parse(price), available });
+  const combo = (id: string, discountPercent = 0, available = true) =>
+    new ComboMeal({ id, name: id, discountPercent, available });
 
   it('prices the parts with the combo discount', () => {
-    const combo = new ComboMeal('lunch', 'Lunch', '', 10)
-      .add(burger())
-      .add(fries(), 2)
-      .add(cola());
+    const lunch = combo('lunch', 10)
+      .add(item('burger', '200'))
+      .add(item('fries', '80'), 2)
+      .add(item('cola', '50'));
 
-    expect(combo.fullPrice().toString()).toBe('410.00');
-    expect(combo.price().toString()).toBe('369.00');
+    expect(lunch.fullPrice().toString()).toBe('410.00');
+    expect(lunch.price().toString()).toBe('369.00');
   });
 
   it('prices nested combos recursively', () => {
-    const side = new ComboMeal('side', 'Side', '', 50).add(fries()).add(cola());
-    const big = new ComboMeal('big', 'Big', '', 0).add(burger()).add(side, 2);
+    const side = combo('side', 50)
+      .add(item('fries', '80'))
+      .add(item('cola', '50'));
+    const big = combo('big').add(item('burger', '200')).add(side, 2);
 
     expect(side.price().toString()).toBe('65.00');
     expect(big.price().toString()).toBe('330.00');
   });
 
-  it('is available only when every part is available', () => {
-    const soldOut = new MenuItem('fries', 'Fries', '', Money.ofUah(80), false);
-    const combo = new ComboMeal('lunch', 'Lunch', '', 0)
-      .add(burger())
-      .add(soldOut);
+  it('merges repeated parts into one entry', () => {
+    const fries = item('fries', '80');
+    const lunch = combo('lunch').add(fries).add(fries, 2);
 
-    expect(combo.isAvailable()).toBe(false);
+    expect(lunch.contents()).toHaveLength(1);
+    expect(lunch.contents()[0].quantity).toBe(3);
+    expect(lunch.price().toString()).toBe('240.00');
+  });
+
+  it('is available only when every part is available', () => {
+    const lunch = combo('lunch')
+      .add(item('burger', '200'))
+      .add(item('fries', '80', false));
+
+    expect(lunch.isAvailable()).toBe(false);
   });
 
   it('is unavailable when empty or switched off', () => {
-    expect(new ComboMeal('empty', 'Empty', '', 0).isAvailable()).toBe(false);
+    expect(combo('empty').isAvailable()).toBe(false);
     expect(
-      new ComboMeal('off', 'Off', '', 0, false).add(burger()).isAvailable(),
+      combo('off', 0, false).add(item('burger', '200')).isAvailable(),
     ).toBe(false);
   });
 
   it('rejects a combo that would contain itself', () => {
-    const inner = new ComboMeal('inner', 'Inner', '', 0).add(fries());
-    const outer = new ComboMeal('outer', 'Outer', '', 0).add(inner);
+    const inner = combo('inner').add(item('fries', '80'));
+    const outer = combo('outer').add(inner);
 
     expect(() => outer.add(outer)).toThrow(RangeError);
     expect(() => inner.add(outer)).toThrow(RangeError);
   });
 
   it('rejects invalid quantities and discounts', () => {
-    const combo = new ComboMeal('lunch', 'Lunch', '', 0);
+    expect(() => combo('lunch').add(item('burger', '200'), 0)).toThrow(
+      RangeError,
+    );
+    expect(() => combo('bad', 101)).toThrow(RangeError);
+  });
 
-    expect(() => combo.add(burger(), 0)).toThrow(RangeError);
-    expect(() => new ComboMeal('bad', 'Bad', '', 101)).toThrow(RangeError);
+  it('does not let callers change its parts', () => {
+    const lunch = combo('lunch').add(item('fries', '80'));
+
+    expect(Object.isFrozen(lunch.contents()[0])).toBe(true);
   });
 });

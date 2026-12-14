@@ -1,4 +1,3 @@
-import type { GeoPoint } from '../common/geo-point.js';
 import type {
   MenuComponentDto,
   MenuSectionDto,
@@ -6,13 +5,14 @@ import type {
   RestaurantSummaryDto,
 } from './catalog.dto.js';
 import { ComboMeal } from './domain/combo-meal.js';
+import type { DeliveryEstimate } from './domain/delivery-estimate.js';
 import type { MenuComponent } from './domain/menu-component.js';
 import type { MenuSection } from './domain/menu-section.js';
 import type { Restaurant } from './domain/restaurant.js';
 
 export function toRestaurantSummary(
   restaurant: Restaurant,
-  customer: GeoPoint | null,
+  estimate: DeliveryEstimate | null,
 ): RestaurantSummaryDto {
   return {
     id: restaurant.id,
@@ -25,11 +25,10 @@ export function toRestaurantSummary(
     avgPrepMinutes: restaurant.avgPrepMinutes,
     isOpen: restaurant.isOpen,
     location: { lat: restaurant.location.lat, lng: restaurant.location.lng },
-    delivery: customer && {
-      available: restaurant.deliversTo(customer),
-      distanceKm:
-        Math.round(restaurant.location.distanceKm(customer) * 10) / 10,
-      etaMinutes: restaurant.estimatedDeliveryMinutes(customer),
+    delivery: estimate && {
+      available: estimate.available,
+      distanceKm: roundToTenths(estimate.distanceKm),
+      etaMinutes: estimate.etaMinutes,
     },
   };
 }
@@ -37,10 +36,10 @@ export function toRestaurantSummary(
 export function toRestaurantDetail(
   restaurant: Restaurant,
   menu: readonly MenuSection[],
-  customer: GeoPoint | null,
+  estimate: DeliveryEstimate | null,
 ): RestaurantDetailDto {
   return {
-    ...toRestaurantSummary(restaurant, customer),
+    ...toRestaurantSummary(restaurant, estimate),
     menu: menu.map(toMenuSection),
   };
 }
@@ -78,4 +77,8 @@ function toMenuComponent(component: MenuComponent): MenuComponentDto {
     price: component.price().toString(),
     available: component.isAvailable(),
   };
+}
+
+function roundToTenths(value: number): number {
+  return Math.round(value * 10) / 10;
 }

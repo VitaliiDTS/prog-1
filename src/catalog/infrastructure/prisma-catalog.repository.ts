@@ -10,7 +10,7 @@ import {
   type RestaurantWithMenu,
 } from '../catalog.repository.js';
 import { Restaurant } from '../domain/restaurant.js';
-import { buildMenu } from './menu-builder.js';
+import { toMenu } from './menu.mapper.js';
 
 const withCuisines = {
   cuisines: { include: { cuisine: true } },
@@ -41,11 +41,10 @@ export class PrismaCatalogRepository extends CatalogRepository {
           ? { some: { cuisine: { slug: filter.cuisine } } }
           : undefined,
         name: filter.search
-          ? { contains: filter.search, mode: 'insensitive' }
+          ? { contains: escapeLikePattern(filter.search), mode: 'insensitive' }
           : undefined,
       },
       include: withCuisines,
-      orderBy: { name: 'asc' },
     });
     return rows.map(toRestaurant);
   }
@@ -55,8 +54,11 @@ export class PrismaCatalogRepository extends CatalogRepository {
       where: { id },
       include: {
         ...withCuisines,
-        sections: true,
-        components: { include: { parts: true } },
+        sections: { orderBy: [{ position: 'asc' }, { id: 'asc' }] },
+        components: {
+          include: { parts: true },
+          orderBy: [{ position: 'asc' }, { id: 'asc' }],
+        },
       },
     });
     if (!row) {
@@ -79,9 +81,13 @@ export class PrismaCatalogRepository extends CatalogRepository {
     }));
     return {
       restaurant: toRestaurant(row),
-      menu: buildMenu(row.sections, components),
+      menu: toMenu(row.sections, components),
     };
   }
+}
+
+function escapeLikePattern(text: string): string {
+  return text.replace(/[\\%_]/g, '\\$&');
 }
 
 function toRestaurant(row: RestaurantRow): Restaurant {

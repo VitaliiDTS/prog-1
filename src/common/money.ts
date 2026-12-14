@@ -4,20 +4,13 @@ export class Money {
   static readonly ZERO = new Money(0);
 
   private constructor(readonly kop: number) {
-    if (!Number.isSafeInteger(kop)) {
-      throw new RangeError(`Money must be a whole number of kopecks: ${kop}`);
-    }
-    if (kop < 0) {
-      throw new RangeError(`Money cannot be negative: ${kop}`);
+    if (!Number.isSafeInteger(kop) || kop < 0) {
+      throw new RangeError(`Money must be a non-negative whole kopeck: ${kop}`);
     }
   }
 
   static ofKop(kop: number): Money {
     return new Money(kop);
-  }
-
-  static ofUah(uah: number): Money {
-    return new Money(Math.round(uah * 100));
   }
 
   static parse(value: string): Money {
@@ -38,24 +31,22 @@ export class Money {
   }
 
   times(quantity: number): Money {
+    if (!Number.isInteger(quantity) || quantity < 0) {
+      throw new RangeError(`Quantity must be a whole number: ${quantity}`);
+    }
     return new Money(this.kop * quantity);
   }
 
   percent(percent: number): Money {
+    if (!Number.isFinite(percent) || percent < 0) {
+      throw new RangeError(`Percent must be non-negative: ${percent}`);
+    }
     return new Money(Math.floor((this.kop * percent + 50) / 100));
-  }
-
-  equals(other: Money): boolean {
-    return this.kop === other.kop;
   }
 
   toString(): string {
     const uah = Math.trunc(this.kop / 100);
     const kop = String(this.kop % 100).padStart(2, '0');
     return `${uah}.${kop}`;
-  }
-
-  toJSON(): string {
-    return this.toString();
   }
 }

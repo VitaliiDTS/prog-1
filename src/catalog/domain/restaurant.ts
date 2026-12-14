@@ -1,5 +1,13 @@
+import {
+  estimatedDeliveryMinutes,
+  estimatedRoadMinutes,
+} from '../../common/delivery-time.js';
 import type { GeoPoint } from '../../common/geo-point.js';
 import type { Money } from '../../common/money.js';
+import { DeliveryEstimate } from './delivery-estimate.js';
+
+export const MIN_PRICE_LEVEL = 1;
+export const MAX_PRICE_LEVEL = 3;
 
 export interface RestaurantProps {
   id: string;
@@ -16,8 +24,6 @@ export interface RestaurantProps {
 }
 
 export class Restaurant {
-  static readonly COURIER_QUEUE_MINUTES = 10;
-
   readonly id: string;
   readonly name: string;
   readonly description: string;
@@ -31,11 +37,20 @@ export class Restaurant {
   readonly isOpen: boolean;
 
   constructor(props: RestaurantProps) {
-    if (![1, 2, 3].includes(props.priceLevel)) {
-      throw new RangeError(`Price level must be 1..3: ${props.priceLevel}`);
+    if (
+      !Number.isInteger(props.priceLevel) ||
+      props.priceLevel < MIN_PRICE_LEVEL ||
+      props.priceLevel > MAX_PRICE_LEVEL
+    ) {
+      throw new RangeError(
+        `Price level must be ${MIN_PRICE_LEVEL}..${MAX_PRICE_LEVEL}: ${props.priceLevel}`,
+      );
     }
-    if (props.deliveryRadiusKm <= 0) {
-      throw new RangeError('Delivery radius must be positive');
+    if (
+      !Number.isFinite(props.deliveryRadiusKm) ||
+      props.deliveryRadiusKm <= 0
+    ) {
+      throw new RangeError('Delivery radius must be a positive number');
     }
     if (!Number.isInteger(props.avgPrepMinutes) || props.avgPrepMinutes <= 0) {
       throw new RangeError('Preparation time must be a positive integer');
@@ -53,15 +68,20 @@ export class Restaurant {
     this.isOpen = props.isOpen;
   }
 
-  deliversTo(point: GeoPoint): boolean {
-    return this.location.distanceKm(point) <= this.deliveryRadiusKm;
+  canDeliverTo(point: GeoPoint): boolean {
+    return (
+      this.isOpen && this.location.distanceKm(point) <= this.deliveryRadiusKm
+    );
   }
 
-  estimatedDeliveryMinutes(to: GeoPoint): number {
-    return (
-      this.avgPrepMinutes +
-      this.location.estimatedRoadMinutes(to) +
-      Restaurant.COURIER_QUEUE_MINUTES
+  estimateDelivery(to: GeoPoint): DeliveryEstimate {
+    return new DeliveryEstimate(
+      this.canDeliverTo(to),
+      this.location.distanceKm(to),
+      estimatedDeliveryMinutes(
+        this.avgPrepMinutes,
+        estimatedRoadMinutes(this.location, to),
+      ),
     );
   }
 }

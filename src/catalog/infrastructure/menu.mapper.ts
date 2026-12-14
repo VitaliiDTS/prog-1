@@ -23,16 +23,16 @@ export interface MenuSectionRow {
   position: number;
 }
 
-export function buildMenu(
+export function toMenu(
   sections: readonly MenuSectionRow[],
   rows: readonly MenuComponentRow[],
 ): MenuSection[] {
   const rowsById = new Map(rows.map((row) => [row.id, row]));
-  const built = new Map<string, MenuComponent>();
+  const mapped = new Map<string, MenuComponent>();
   const inProgress = new Set<string>();
 
-  const build = (id: string): MenuComponent => {
-    const existing = built.get(id);
+  const toComponent = (id: string): MenuComponent => {
+    const existing = mapped.get(id);
     if (existing) {
       return existing;
     }
@@ -44,9 +44,10 @@ export function buildMenu(
       throw new Error(`Combo ${row.name} contains itself`);
     }
     inProgress.add(id);
-    const component = row.type === 'ITEM' ? toItem(row) : toCombo(row, build);
+    const component =
+      row.type === 'ITEM' ? toItem(row) : toCombo(row, toComponent);
     inProgress.delete(id);
-    built.set(id, component);
+    mapped.set(id, component);
     return component;
   };
 
@@ -56,7 +57,7 @@ export function buildMenu(
     components: rows
       .filter((row) => row.sectionId === section.id)
       .sort(byPosition)
-      .map((row) => build(row.id)),
+      .map((row) => toComponent(row.id)),
   }));
 }
 
@@ -64,28 +65,28 @@ function toItem(row: MenuComponentRow): MenuItem {
   if (row.price === null) {
     throw new Error(`Menu item ${row.name} has no price`);
   }
-  return new MenuItem(
-    row.id,
-    row.name,
-    row.description,
-    Money.parse(row.price),
-    row.available,
-  );
+  return new MenuItem({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    price: Money.parse(row.price),
+    available: row.available,
+  });
 }
 
 function toCombo(
   row: MenuComponentRow,
-  build: (id: string) => MenuComponent,
+  toComponent: (id: string) => MenuComponent,
 ): ComboMeal {
-  const combo = new ComboMeal(
-    row.id,
-    row.name,
-    row.description,
-    row.discountPercent,
-    row.available,
-  );
+  const combo = new ComboMeal({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    discountPercent: row.discountPercent,
+    available: row.available,
+  });
   for (const part of row.parts) {
-    combo.add(build(part.componentId), part.qty);
+    combo.add(toComponent(part.componentId), part.qty);
   }
   return combo;
 }

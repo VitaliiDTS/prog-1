@@ -8,6 +8,13 @@ import type {
 import { toRestaurantDetail, toRestaurantSummary } from './catalog.mapper.js';
 import { CatalogRepository } from './catalog.repository.js';
 import type { ListRestaurantsQuery, LocationQuery } from './catalog.schemas.js';
+import type { DeliveryEstimate } from './domain/delivery-estimate.js';
+import type { Restaurant } from './domain/restaurant.js';
+
+interface Listing {
+  restaurant: Restaurant;
+  estimate: DeliveryEstimate | null;
+}
 
 @Injectable()
 export class CatalogService {
@@ -26,10 +33,20 @@ export class CatalogService {
       search: query.q,
     });
     const customer = toPoint(query);
-    const summaries = restaurants
-      .map((restaurant) => toRestaurantSummary(restaurant, customer))
-      .filter((summary) => withinEta(summary, query.maxEta));
-    return query.sort === 'eta' ? summaries.sort(byEta) : summaries;
+    const { maxEta } = query;
+    return restaurants
+      .map((restaurant) => ({
+        restaurant,
+        estimate: customer && restaurant.estimateDelivery(customer),
+      }))
+      .filter(
+        ({ estimate }) =>
+          maxEta === undefined || (estimate?.arrivesWithin(maxEta) ?? false),
+      )
+      .sort(query.sort === 'eta' ? byDeliveryTime : byName)
+      .map(({ restaurant, estimate }) =>
+        toRestaurantSummary(restaurant, estimate),
+      );
   }
 
   async getRestaurant(
@@ -40,7 +57,12 @@ export class CatalogService {
     if (!found) {
       throw new NotFoundException(`Restaurant ${id} not found`);
     }
-    return toRestaurantDetail(found.restaurant, found.menu, toPoint(location));
+    const customer = toPoint(location);
+    return toRestaurantDetail(
+      found.restaurant,
+      found.menu,
+      customer && found.restaurant.estimateDelivery(customer),
+    );
   }
 }
 
@@ -50,27 +72,13 @@ function toPoint(location: LocationQuery): GeoPoint | null {
     : new GeoPoint(location.lat, location.lng);
 }
 
-function withinEta(
-  summary: RestaurantSummaryDto,
-  maxEta: number | undefined,
-): boolean {
-  if (maxEta === undefined) {
-    return true;
-  }
-  return (
-    summary.delivery !== null &&
-    summary.delivery.available &&
-    summary.delivery.etaMinutes <= maxEta
-  );
+function byName(a: Listing, b: Listing): number {
+  return a.restaurant.name.localeCompare(b.restaurant.name);
 }
 
-function byEta(a: RestaurantSummaryDto, b: RestaurantSummaryDto): number {
-  return rank(a) - rank(b);
-}
-
-function rank(summary: RestaurantSummaryDto): number {
-  if (summary.delivery === null || !summary.delivery.available) {
-    return Number.MAX_SAFE_INTEGER;
+function byDeliveryTime(a: Listing, b: Listing): number {
+  if (a.estimate === null || b.estimate === null) {
+    return byName(a, b);
   }
-  return summary.delivery.etaMinutes;
+  return a.estimate.compareTo(b.estimate) || byName(a, b);
 }

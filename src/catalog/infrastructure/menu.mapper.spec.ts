@@ -1,9 +1,9 @@
 import { ComboMeal } from '../domain/combo-meal.js';
 import {
-  buildMenu,
   type MenuComponentRow,
   type MenuSectionRow,
-} from './menu-builder.js';
+  toMenu,
+} from './menu.mapper.js';
 
 const item = (
   id: string,
@@ -23,14 +23,26 @@ const item = (
   parts: [],
 });
 
-describe('buildMenu', () => {
+const combo = (
+  id: string,
+  parts: [string, number][],
+  discountPercent = 0,
+): MenuComponentRow => ({
+  ...item(id, '0', 'combos'),
+  type: 'COMBO',
+  price: null,
+  discountPercent,
+  parts: parts.map(([componentId, qty]) => ({ componentId, qty })),
+});
+
+describe('toMenu', () => {
   const sections: MenuSectionRow[] = [
     { id: 'combos', name: 'Combos', position: 1 },
     { id: 'burgers', name: 'Burgers', position: 0 },
   ];
 
   it('orders sections and components by position', () => {
-    const menu = buildMenu(sections, [
+    const menu = toMenu(sections, [
       item('cheese', '210.00', 'burgers', 1),
       item('classic', '190.00', 'burgers', 0),
     ]);
@@ -40,19 +52,17 @@ describe('buildMenu', () => {
   });
 
   it('assembles combos from components outside any section', () => {
-    const menu = buildMenu(sections, [
+    const menu = toMenu(sections, [
       item('classic', '190.00', 'burgers'),
       item('fries', '80.00', null),
-      {
-        ...item('lunch', '0', 'combos'),
-        type: 'COMBO',
-        price: null,
-        discountPercent: 10,
-        parts: [
-          { componentId: 'classic', qty: 1 },
-          { componentId: 'fries', qty: 2 },
+      combo(
+        'lunch',
+        [
+          ['classic', 1],
+          ['fries', 2],
         ],
-      },
+        10,
+      ),
     ]);
 
     const lunch = menu[1].components[0];
@@ -65,21 +75,20 @@ describe('buildMenu', () => {
   });
 
   it('fails on a combo cycle instead of recursing forever', () => {
-    const combo = (id: string, partId: string): MenuComponentRow => ({
-      ...item(id, '0', 'combos'),
-      type: 'COMBO',
-      price: null,
-      parts: [{ componentId: partId, qty: 1 }],
-    });
-
     expect(() =>
-      buildMenu(sections, [combo('a', 'b'), combo('b', 'a')]),
+      toMenu(sections, [combo('a', [['b', 1]]), combo('b', [['a', 1]])]),
     ).toThrow('contains itself');
+  });
+
+  it('fails on a part that is not on the menu', () => {
+    expect(() => toMenu(sections, [combo('a', [['ghost', 1]])])).toThrow(
+      'is missing',
+    );
   });
 
   it('fails on an item without a price', () => {
     expect(() =>
-      buildMenu(sections, [{ ...item('x', '0', 'burgers'), price: null }]),
+      toMenu(sections, [{ ...item('x', '0', 'burgers'), price: null }]),
     ).toThrow('has no price');
   });
 });

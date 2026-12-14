@@ -1,15 +1,16 @@
 import type { Money } from '../../common/money.js';
-import { MenuComponent } from './menu-component.js';
+import { MenuComponent, type MenuComponentProps } from './menu-component.js';
+
+export interface MenuItemProps extends MenuComponentProps {
+  price: Money;
+}
 
 export class MenuItem extends MenuComponent {
-  constructor(
-    id: string,
-    name: string,
-    description: string,
-    private readonly itemPrice: Money,
-    private readonly available = true,
-  ) {
-    super(id, name, description);
+  private readonly itemPrice: Money;
+
+  constructor(props: MenuItemProps) {
+    super(props);
+    this.itemPrice = props.price;
   }
 
   price(): Money {
