@@ -33,7 +33,7 @@ cd prog-1
 nvm use
 npm install
 cp .env.example .env
-docker compose up -d
+docker compose up -d --wait
 npm run db:deploy
 npm run db:seed
 npm run start:dev
@@ -45,7 +45,7 @@ Then try the catalog: <http://localhost:3001/api/restaurants?lat=49.8419&lng=24.
 
 Mailpit inbox: <http://localhost:8025>.
 
-If port 5432 is already taken by a local PostgreSQL, set `POSTGRES_PORT=5433` in `.env` before `docker compose up -d`.
+If port 5432 is already taken by a local PostgreSQL, set `POSTGRES_PORT=5433` in `.env` and change the port in `DATABASE_URL` to match before `docker compose up -d --wait`.
 
 To run the web app as well, follow the README in [prog-1-front](https://github.com/VitaliiDTS/prog-1-front).
 
@@ -55,7 +55,7 @@ To run the web app as well, follow the README in [prog-1-front](https://github.c
 | --- | --- |
 | `npm run start:dev` | Starts the API in watch mode |
 | `npm test` | Unit tests (`src/**/*.spec.ts`) |
-| `npm run test:e2e` | End-to-end tests against the whole app (`test/**/*.e2e-spec.ts`) |
+| `npm run test:e2e` | End-to-end tests against the whole app and the seeded database (`test/**/*.e2e-spec.ts`) |
 | `npm run typecheck` | TypeScript type check |
 | `npm run lint` | oxlint |
 | `npm run depcruise` | Module boundary check |
@@ -102,28 +102,29 @@ prisma/
 
 Modules:
 
-| Module | Responsibility | Design patterns |
-| --- | --- | --- |
-| `common` | Money, GeoPoint, Caller, platform settings, auth guards | |
-| `prisma` | Database access | |
-| `events` | Domain events | |
-| `identity` | Sign-up, sign-in, users and roles | |
-| `catalog` | Restaurants, menus, combo meals | Composite |
-| `geo` | Routes via OSRM | Adapter |
-| `payment` | Payments via a mock bank | Adapter |
-| `loyalty` | Bonus points, regular customers, premium | |
-| `ordering` | Orders and checkout | Facade, Builder, State, Strategy, Decorator |
-| `delivery` | Dispatch, courier assignment, tracking | Observer, Strategy |
-| `notification` | In-app and email notifications | Observer, Factory Method |
-| `review` | Reviews and ratings | |
+| Module | Responsibility | Design patterns | Status |
+| --- | --- | --- | --- |
+| `common` | Env schema, Money, GeoPoint, delivery time rules | | done |
+| `prisma` | Database access | | done |
+| `catalog` | Restaurants, menus, combo meals | Composite | done |
+| `events` | Domain events | | planned |
+| `identity` | Sign-up, sign-in, users and roles | | planned |
+| `geo` | Routes via OSRM | Adapter | planned |
+| `payment` | Payments via a mock bank | Adapter | planned |
+| `loyalty` | Bonus points, regular customers, premium | | planned |
+| `ordering` | Orders and checkout | Facade, Builder, State, Strategy, Decorator | planned |
+| `delivery` | Dispatch, courier assignment, tracking | Observer, Strategy | planned |
+| `notification` | In-app and email notifications | Observer, Factory Method | planned |
+| `review` | Reviews and ratings | | planned |
 
 Inside a module: `*.controller.ts` → `*.service.ts` and facades → `domain/` (entities and patterns, no NestJS or Prisma) ← `infrastructure/` (Prisma repositories, adapters).
 
 `.dependency-cruiser.cjs` enforces the boundaries:
 
 - a module may only depend on the modules listed for it, so there are no cycles;
-- `domain/`, `pricing/`, `payment/` and `infrastructure/` are private to their module;
-- `domain/` code never imports NestJS or Prisma.
+- subfolders such as `domain/` and `infrastructure/` are private to their module;
+- `domain/` code depends only on its own domain folder and `common`, never on NestJS or Prisma;
+- only `PrismaService` and `infrastructure/` code use the generated Prisma client.
 
 ## Roadmap
 
