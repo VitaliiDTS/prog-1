@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../src/generated/prisma/client.js';
+import { type Prisma, PrismaClient } from '../src/generated/prisma/client.js';
 
 interface ItemSeed {
   name: string;
@@ -364,10 +364,11 @@ function lookup(ids: Map<string, string>, key: string): string {
 }
 
 async function seedRestaurant(
+  db: Prisma.TransactionClient,
   seed: RestaurantSeed,
   cuisineIds: Map<string, string>,
 ): Promise<void> {
-  const restaurant = await prisma.restaurant.create({
+  const restaurant = await db.restaurant.create({
     data: {
       name: seed.name,
       description: seed.description,
@@ -388,7 +389,7 @@ async function seedRestaurant(
 
   const sectionIds = new Map<string, string>();
   for (const [position, section] of seed.sections.entries()) {
-    const created = await prisma.menuSection.create({
+    const created = await db.menuSection.create({
       data: { restaurantId: restaurant.id, name: section.name, position },
     });
     sectionIds.set(section.name, created.id);
@@ -397,7 +398,7 @@ async function seedRestaurant(
   const componentIds = new Map<string, string>();
   for (const section of seed.sections) {
     for (const [position, item] of (section.items ?? []).entries()) {
-      const created = await prisma.menuComponent.create({
+      const created = await db.menuComponent.create({
         data: {
           restaurantId: restaurant.id,
           sectionId: lookup(sectionIds, section.name),
@@ -413,8 +414,9 @@ async function seedRestaurant(
   }
 
   for (const section of seed.sections) {
-    for (const [position, combo] of (section.combos ?? []).entries()) {
-      const created = await prisma.menuComponent.create({
+    const firstComboPosition = section.items?.length ?? 0;
+    for (const [index, combo] of (section.combos ?? []).entries()) {
+      const created = await db.menuComponent.create({
         data: {
           restaurantId: restaurant.id,
           sectionId: lookup(sectionIds, section.name),
@@ -422,7 +424,7 @@ async function seedRestaurant(
           name: combo.name,
           description: combo.description ?? '',
           discountPercent: combo.discountPercent,
-          position,
+          position: firstComboPosition + index,
           parts: {
             create: combo.parts.map(([name, quantity]) => ({
               componentId: lookup(componentIds, name),
@@ -440,7 +442,9 @@ try {
   await clearCatalog();
   const cuisineIds = await seedCuisines();
   for (const restaurant of restaurants) {
-    await seedRestaurant(restaurant, cuisineIds);
+    await prisma.$transaction((db) =>
+      seedRestaurant(db, restaurant, cuisineIds),
+    );
   }
   console.log(`Seeded ${restaurants.length} restaurants`);
 } finally {
