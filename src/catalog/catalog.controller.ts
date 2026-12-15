@@ -1,4 +1,5 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Public } from '../common/auth.js';
 import type {
   CuisineDto,
   RestaurantDetailDto,
@@ -12,6 +13,7 @@ import {
 import type { ListRestaurantsQuery, LocationQuery } from './catalog.schemas.js';
 import { CatalogService } from './catalog.service.js';
 
+@Public()
 @Controller()
 export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
