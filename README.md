@@ -43,6 +43,8 @@ Open <http://localhost:3001/api/health>. You should see `{"status":"ok", ...}`.
 
 Then try the catalog: <http://localhost:3001/api/restaurants?lat=49.8419&lng=24.0315&sort=eta>.
 
+The seed also creates an admin from `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` in `.env`. Before you deploy anywhere, replace `JWT_SECRET` with a random value, for example from `openssl rand -base64 48`.
+
 Mailpit inbox: <http://localhost:8025>.
 
 If port 5432 is already taken by a local PostgreSQL, set `POSTGRES_PORT=5433` in `.env` and change the port in `DATABASE_URL` to match before `docker compose up -d --wait`.
@@ -63,7 +65,7 @@ To run the web app as well, follow the README in [prog-1-front](https://github.c
 | `npm run db:deploy` | Applies migrations to the database |
 | `npm run db:migrate` | Creates a migration after a schema change |
 | `npm run db:check` | Fails if the migrations and `schema.prisma` disagree |
-| `npm run db:seed` | Fills the catalog with restaurants in Lviv |
+| `npm run db:seed` | Fills the catalog with restaurants in Lviv and creates the admin |
 | `npm run db:studio` | Opens Prisma Studio |
 
 CI runs the same checks (`.github/workflows/ci.yml`).
@@ -78,8 +80,20 @@ All routes start with `/api`.
 | GET | `/cuisines` | Cuisines for the catalog filter |
 | GET | `/restaurants` | Restaurants. Filters: `cuisine` (slug), `priceLevel` (1–3), `q` (name). With `lat` and `lng` each restaurant gets a delivery estimate, and `maxEta` and `sort=eta` become available |
 | GET | `/restaurants/:id` | A restaurant with its menu. Combo prices come from the Composite. Accepts `lat` and `lng` |
+| POST | `/auth/register` | Creates a customer account. Body: `email`, `password` (8–128 characters), `name`, optional `phone`. Returns a session |
+| POST | `/auth/login` | Body: `email`, `password`. Returns a session |
+| GET | `/auth/me` | The signed-in user |
+| GET | `/users` | All users, admins only |
 
 Money is returned as a decimal string in UAH, for example `"185.00"`.
+
+### Authentication
+
+A session looks like `{ "accessToken": "...", "tokenType": "Bearer", "expiresIn": 86400, "user": { ... } }`. Send the token as `Authorization: Bearer <token>`.
+
+Every route needs a token unless it is marked `@Public()`; the health check, the catalog, sign-up and sign-in are public. `@Roles('admin')` limits a route to certain roles: `customer`, `courier` or `admin`. A missing or invalid token gives 401, a wrong role gives 403.
+
+Passwords are hashed with scrypt from `node:crypto`. Tokens are signed with HS256 and live for `JWT_TTL_SECONDS` (one day by default).
 
 ## Architecture
 
@@ -91,8 +105,9 @@ src/
 ├─ app.module.ts      root module
 ├─ app.setup.ts       /api prefix, CORS and validation, shared by main.ts and e2e tests
 ├─ health/            GET /api/health
-├─ common/            env schema, Money, GeoPoint
+├─ common/            env schema, Money, GeoPoint, auth decorators
 ├─ prisma/            PrismaService
+├─ identity/          users, roles, sign-up and sign-in, guards
 └─ catalog/           restaurants, menus and combo meals
 prisma/
 ├─ schema.prisma
@@ -104,11 +119,11 @@ Modules:
 
 | Module | Responsibility | Design patterns | Status |
 | --- | --- | --- | --- |
-| `common` | Env schema, Money, GeoPoint, delivery time rules | | done |
+| `common` | Env schema, Money, GeoPoint, delivery time rules, auth decorators | | done |
 | `prisma` | Database access | | done |
 | `catalog` | Restaurants, menus, combo meals | Composite | done |
 | `events` | Domain events | | planned |
-| `identity` | Sign-up, sign-in, users and roles | | planned |
+| `identity` | Sign-up, sign-in, users and roles | | done |
 | `geo` | Routes via OSRM | Adapter | planned |
 | `payment` | Payments via a mock bank | Adapter | planned |
 | `loyalty` | Bonus points, regular customers, premium | | planned |
@@ -130,7 +145,7 @@ Inside a module: `*.controller.ts` → `*.service.ts` and facades → `domain/` 
 
 - [x] **v0.1** Project skeleton, Docker Compose, CI, module boundaries
 - [x] Catalog with Prisma and the first migration
-- [ ] Sign-up, sign-in, JWT and roles
+- [x] Sign-up, sign-in, JWT and roles
 - [ ] **v0.4** Checkout
 - [ ] Order lifecycle and notifications
 - [ ] **v0.6** Delivery and live tracking
