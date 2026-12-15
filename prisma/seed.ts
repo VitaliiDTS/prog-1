@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { type Prisma, PrismaClient } from '../src/generated/prisma/client.js';
+import { ScryptPasswordHasher } from '../src/identity/infrastructure/scrypt-password-hasher.js';
 
 interface ItemSeed {
   name: string;
@@ -438,6 +439,24 @@ async function seedRestaurant(
   }
 }
 
+async function seedAdmin(): Promise<void> {
+  const email = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.SEED_ADMIN_PASSWORD;
+  if (!email || !password) {
+    console.log(
+      'Skipped the admin: set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD',
+    );
+    return;
+  }
+  const passwordHash = await new ScryptPasswordHasher().hash(password);
+  await prisma.user.upsert({
+    where: { email },
+    update: { passwordHash, role: 'ADMIN' },
+    create: { email, name: 'Admin', role: 'ADMIN', passwordHash },
+  });
+  console.log(`Seeded the admin ${email}`);
+}
+
 try {
   await clearCatalog();
   const cuisineIds = await seedCuisines();
@@ -447,6 +466,7 @@ try {
     );
   }
   console.log(`Seeded ${restaurants.length} restaurants`);
+  await seedAdmin();
 } finally {
   await prisma.$disconnect();
 }
