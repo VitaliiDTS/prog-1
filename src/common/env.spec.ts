@@ -1,23 +1,41 @@
 import { validateEnv } from './env.js';
 
 describe('validateEnv', () => {
-  const databaseUrl = 'postgresql://user:pass@localhost:5432/db';
+  const required = {
+    DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
+    JWT_SECRET: 'a'.repeat(32),
+  };
 
   it('applies defaults', () => {
-    expect(validateEnv({ DATABASE_URL: databaseUrl })).toEqual({
+    expect(validateEnv(required)).toEqual({
+      ...required,
       PORT: 3001,
       WEB_ORIGIN: 'http://localhost:3000',
-      DATABASE_URL: databaseUrl,
+      JWT_TTL_SECONDS: 86_400,
     });
   });
 
-  it('parses the port from a string', () => {
-    expect(validateEnv({ DATABASE_URL: databaseUrl, PORT: '4000' }).PORT).toBe(
-      4000,
-    );
+  it('parses numbers from strings', () => {
+    const env = validateEnv({
+      ...required,
+      PORT: '4000',
+      JWT_TTL_SECONDS: '600',
+    });
+
+    expect(env.PORT).toBe(4000);
+    expect(env.JWT_TTL_SECONDS).toBe(600);
   });
 
   it('requires a database url', () => {
-    expect(() => validateEnv({})).toThrow();
+    expect(() => validateEnv({ JWT_SECRET: required.JWT_SECRET })).toThrow();
+  });
+
+  it('requires a JWT secret of at least 32 characters', () => {
+    expect(() =>
+      validateEnv({ DATABASE_URL: required.DATABASE_URL }),
+    ).toThrow();
+    expect(() =>
+      validateEnv({ ...required, JWT_SECRET: 'a'.repeat(31) }),
+    ).toThrow();
   });
 });

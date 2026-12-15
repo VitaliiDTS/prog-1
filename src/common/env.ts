@@ -4,6 +4,8 @@ export const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3001),
   WEB_ORIGIN: z.string().min(1).default('http://localhost:3000'),
   DATABASE_URL: z.string().min(1),
+  JWT_SECRET: z.string().min(32, 'Use a JWT secret of at least 32 characters'),
+  JWT_TTL_SECONDS: z.coerce.number().int().positive().default(86_400),
 });
 
 export type Env = z.infer<typeof envSchema>;
