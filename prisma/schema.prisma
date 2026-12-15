@@ -7,6 +7,14 @@ datasource db {
   provider = "postgresql"
 }
 
+enum UserRole {
+  CUSTOMER
+  COURIER
+  ADMIN
+
+  @@map("user_role")
+}
+
 enum MenuComponentType {
   ITEM
   COMBO
@@ -97,4 +105,16 @@ model ComboComponent {
   @@id([comboId, componentId])
   @@index([componentId])
   @@map("combo_components")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  name         String
+  phone        String?
+  role         UserRole @default(CUSTOMER)
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("users")
 }
