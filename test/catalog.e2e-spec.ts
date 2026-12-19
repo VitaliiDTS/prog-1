@@ -5,9 +5,19 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import type {
   ComboMealDto,
+  MenuItemDto,
   RestaurantDetailDto,
   RestaurantSummaryDto,
 } from '../src/catalog/catalog.dto.js';
+import { Clock } from '../src/common/clock.js';
+
+class HalfPastElevenInKyiv extends Clock {
+  now(): Date {
+    return new Date('2026-12-15T09:30:00Z');
+  }
+}
+
+const lvivPolytechnic = '?lat=49.8355&lng=24.0143';
 
 describe('Catalog (e2e, seeded database)', () => {
   let app: INestApplication;
@@ -15,7 +25,10 @@ describe('Catalog (e2e, seeded database)', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(Clock)
+      .useValue(new HalfPastElevenInKyiv())
+      .compile();
 
     app = moduleRef.createNestApplication();
     configureApp(app);
@@ -32,48 +45,71 @@ describe('Catalog (e2e, seeded database)', () => {
     (await get(`/api/restaurants${query}`).expect(200))
       .body as RestaurantSummaryDto[];
 
-  it('lists the seeded restaurants by name', async () => {
-    const restaurants = await listRestaurants();
+  const names = (restaurants: RestaurantSummaryDto[]) =>
+    restaurants.map((restaurant) => restaurant.name);
 
-    expect(restaurants.map((restaurant) => restaurant.name)).toEqual([
-      'Green Bowl',
-      'Old Town Coffee',
-      'Opera Pizza',
-      'Rynok Burgers',
-      'Sakura Roll',
-      'Varenyky Hall',
+  it('lists the seeded restaurants by name', async () => {
+    expect(names(await listRestaurants())).toEqual([
+      'Epic Cheeseburger Cafe',
+      'LA Piec',
+      'Lviv Croissants',
+      'Lviv Handmade Chocolate',
+      'Magic Bowls',
+      'Puzata Khata',
+      'Rebernya pid Arsenalom',
+      'SHOco',
+      'Sushiya',
     ]);
   });
 
   it('filters by cuisine, price level and name', async () => {
-    const pizza = await listRestaurants('?cuisine=pizza');
-    const cheap = await listRestaurants('?priceLevel=1');
-    const search = await listRestaurants('?q=roll');
-
-    expect(pizza.map((restaurant) => restaurant.name)).toEqual(['Opera Pizza']);
-    expect(cheap.map((restaurant) => restaurant.name)).toEqual([
-      'Old Town Coffee',
-      'Varenyky Hall',
+    expect(names(await listRestaurants('?cuisine=pizza'))).toEqual(['LA Piec']);
+    expect(names(await listRestaurants('?priceLevel=1'))).toEqual([
+      'Lviv Croissants',
+      'Puzata Khata',
     ]);
-    expect(search.map((restaurant) => restaurant.name)).toEqual([
-      'Sakura Roll',
-    ]);
+    expect(names(await listRestaurants('?q=sushi'))).toEqual(['Sushiya']);
   });
 
   it('treats search wildcards as plain text', async () => {
     expect(await listRestaurants('?q=%25')).toEqual([]);
   });
 
-  it('sorts by delivery time from a location', async () => {
-    const restaurants = await listRestaurants(
-      '?lat=49.8419&lng=24.0315&sort=eta',
-    );
-    const etas = restaurants.map(
-      (restaurant) => restaurant.delivery?.etaMinutes ?? Infinity,
+  it('reports opening hours and who is open right now', async () => {
+    const restaurants = await listRestaurants();
+    const byName = new Map(restaurants.map((r) => [r.name, r]));
+
+    expect(byName.get('Sushiya')).toMatchObject({
+      isOpen: false,
+      opensAt: '12:00',
+      closesAt: '21:00',
+    });
+    expect(byName.get('Lviv Croissants')?.isOpen).toBe(true);
+    expect(restaurants.filter((r) => r.isOpen)).toHaveLength(7);
+  });
+
+  it('sorts by delivery time and puts closed restaurants last', async () => {
+    const restaurants = await listRestaurants(`${lvivPolytechnic}&sort=eta`);
+    const open = restaurants.filter((r) => r.delivery?.available);
+    const etas = open.map((r) => r.delivery?.etaMinutes ?? 0);
+
+    expect(open).toHaveLength(7);
+    expect(etas).toEqual([...etas].sort((a, b) => a - b));
+    expect(names(restaurants.slice(7)).sort()).toEqual([
+      'Rebernya pid Arsenalom',
+      'Sushiya',
+    ]);
+  });
+
+  it('includes the delivery fee in the estimate', async () => {
+    const [croissants] = await listRestaurants(
+      `${lvivPolytechnic}&q=Lviv%20Croissants`,
     );
 
-    expect(restaurants).toHaveLength(6);
-    expect(etas).toEqual([...etas].sort((a, b) => a - b));
+    expect(croissants.delivery).toMatchObject({
+      available: true,
+      fee: '39.00',
+    });
   });
 
   it('rejects invalid query parameters', async () => {
@@ -82,25 +118,31 @@ describe('Catalog (e2e, seeded database)', () => {
     await get('/api/restaurants?lat=&lng=').expect(400);
   });
 
-  it('returns a restaurant with nested combo prices', async () => {
-    const [burgers] = await listRestaurants('?q=Rynok');
+  it('returns a menu with weights and nested combo prices', async () => {
+    const [puzata] = await listRestaurants('?q=Puzata');
 
-    const detail = (await get(`/api/restaurants/${burgers.id}`).expect(200))
+    const detail = (await get(`/api/restaurants/${puzata.id}`).expect(200))
       .body as RestaurantDetailDto;
-    const combos = detail.menu.find((section) => section.name === 'Combos');
-    const familyBox = combos?.components.find(
-      (component) => component.name === 'Family Box',
+    const components = detail.menu.flatMap((section) => section.components);
+    const borscht = components.find(
+      (component) => component.name === 'Homestyle borscht with meat',
+    ) as MenuItemDto;
+    const familyDinner = components.find(
+      (component) => component.name === 'Family dinner',
     ) as ComboMealDto;
 
-    const classicCombo = familyBox.parts.find(
-      (part) => part.component.name === 'Classic Combo',
+    expect(borscht.weightGrams).toBe(390);
+    expect(familyDinner.price).toBe('1451.98');
+    expect(familyDinner.parts).toContainEqual(
+      expect.objectContaining({
+        quantity: 2,
+        component: expect.objectContaining({
+          type: 'COMBO',
+          name: 'Lunch for two',
+          price: '646.20',
+        }),
+      }),
     );
-
-    expect(familyBox.price).toBe('779.00');
-    expect(classicCombo).toMatchObject({
-      quantity: 2,
-      component: { type: 'COMBO', price: '315.00' },
-    });
   });
 
   it('answers 404 for an unknown restaurant and 400 for a malformed id', async () => {
