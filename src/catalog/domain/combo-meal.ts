@@ -56,6 +56,18 @@ export class ComboMeal extends MenuComponent {
     return full.minus(full.percent(this.discountPercent));
   }
 
+  weightGrams(): number | null {
+    let total = 0;
+    for (const part of this.parts) {
+      const weight = part.component.weightGrams();
+      if (weight === null) {
+        return null;
+      }
+      total += weight * part.quantity;
+    }
+    return this.parts.length > 0 ? total : null;
+  }
+
   isAvailable(): boolean {
     return (
       this.available &&

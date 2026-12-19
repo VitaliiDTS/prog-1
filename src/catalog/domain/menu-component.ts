@@ -22,6 +22,8 @@ export abstract class MenuComponent {
 
   abstract price(): Money;
 
+  abstract weightGrams(): number | null;
+
   abstract isAvailable(): boolean;
 
   abstract contains(other: MenuComponent): boolean;

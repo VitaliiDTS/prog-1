@@ -72,4 +72,29 @@ describe('ComboMeal', () => {
 
     expect(Object.isFrozen(lunch.contents()[0])).toBe(true);
   });
+
+  it('weighs nested combos as the sum of their parts', () => {
+    const weighed = (id: string, weightGrams: number | null) =>
+      new MenuItem({ id, name: id, price: Money.parse('10'), weightGrams });
+    const side = combo('side').add(weighed('fries', 150), 2);
+    const big = combo('big').add(weighed('burger', 300)).add(side);
+
+    expect(big.weightGrams()).toBe(300 + 2 * 150);
+    expect(combo('empty').weightGrams()).toBeNull();
+    expect(
+      combo('partly').add(weighed('sauce', null)).weightGrams(),
+    ).toBeNull();
+  });
+
+  it('rejects a weight that is not a positive whole number', () => {
+    expect(
+      () =>
+        new MenuItem({
+          id: 'x',
+          name: 'x',
+          price: Money.parse('1'),
+          weightGrams: 0,
+        }),
+    ).toThrow(RangeError);
+  });
 });
