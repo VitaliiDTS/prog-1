@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
+import { Clock } from '../common/clock.js';
 import { GeoPoint } from '../common/geo-point.js';
 import { Money } from '../common/money.js';
 import {
@@ -11,6 +12,7 @@ import type { ListRestaurantsQuery } from './catalog.schemas.js';
 import { CatalogService } from './catalog.service.js';
 import { ComboMeal } from './domain/combo-meal.js';
 import { MenuItem } from './domain/menu-item.js';
+import { OpeningHours } from './domain/opening-hours.js';
 import { Restaurant, type RestaurantProps } from './domain/restaurant.js';
 
 const rynokSquare = new GeoPoint(49.8419, 24.0315);
@@ -27,7 +29,8 @@ const restaurant = (overrides: Partial<RestaurantProps> & { id: string }) =>
     minOrder: Money.parse('150'),
     deliveryRadiusKm: 3,
     avgPrepMinutes: 20,
-    isOpen: true,
+    acceptingOrders: true,
+    hours: OpeningHours.AROUND_THE_CLOCK,
     ...overrides,
   });
 
@@ -55,6 +58,15 @@ class InMemoryCatalog extends CatalogRepository {
   }
 }
 
+class FixedClock extends Clock {
+  now(): Date {
+    return new Date('2026-12-15T10:00:00Z');
+  }
+}
+
+const service = (catalog: CatalogRepository) =>
+  new CatalogService(catalog, new FixedClock());
+
 const atRynok = { lat: rynokSquare.lat, lng: rynokSquare.lng };
 
 const query = (overrides: Partial<ListRestaurantsQuery> = {}) =>
@@ -76,12 +88,16 @@ describe('CatalogService', () => {
     avgPrepMinutes: 5,
     deliveryRadiusKm: 0.1,
   });
-  const closed = restaurant({ id: 'closed', avgPrepMinutes: 5, isOpen: false });
+  const closed = restaurant({
+    id: 'closed',
+    avgPrepMinutes: 5,
+    hours: OpeningHours.parse('16:00', '23:00'),
+  });
 
   it('passes filters to the repository', async () => {
     const repository = new InMemoryCatalog([]);
 
-    await new CatalogService(repository).listRestaurants(
+    await service(repository).listRestaurants(
       query({ cuisine: 'pizza', priceLevel: 2, q: 'napoli' }),
     );
 
@@ -91,11 +107,9 @@ describe('CatalogService', () => {
   });
 
   it('sorts by name and leaves out estimates without a location', async () => {
-    const service = new CatalogService(
-      new InMemoryCatalog([near, far, nearest]),
-    );
+    const catalogService = service(new InMemoryCatalog([near, far, nearest]));
 
-    const result = await service.listRestaurants(query());
+    const result = await catalogService.listRestaurants(query());
 
     expect(ids(result)).toEqual(['far', 'near', 'nearest']);
     expect(result[0].delivery).toBeNull();
@@ -103,11 +117,11 @@ describe('CatalogService', () => {
   });
 
   it('sorts by delivery time and puts restaurants that cannot deliver last', async () => {
-    const service = new CatalogService(
+    const catalogService = service(
       new InMemoryCatalog([far, fastButOutOfRange, closed, near, nearest]),
     );
 
-    const result = await service.listRestaurants(
+    const result = await catalogService.listRestaurants(
       query({ ...atRynok, sort: 'eta' }),
     );
 
@@ -122,11 +136,11 @@ describe('CatalogService', () => {
   });
 
   it('keeps only restaurants that can deliver within maxEta', async () => {
-    const service = new CatalogService(
+    const catalogService = service(
       new InMemoryCatalog([far, near, nearest, fastButOutOfRange, closed]),
     );
 
-    const result = await service.listRestaurants(
+    const result = await catalogService.listRestaurants(
       query({ ...atRynok, maxEta: 30 }),
     );
 
@@ -134,14 +148,27 @@ describe('CatalogService', () => {
   });
 
   it('reports delivery estimates for the customer location', async () => {
-    const service = new CatalogService(new InMemoryCatalog([near]));
+    const catalogService = service(new InMemoryCatalog([near]));
 
-    const [summary] = await service.listRestaurants(query(atRynok));
+    const [summary] = await catalogService.listRestaurants(query(atRynok));
 
     expect(summary.delivery).toEqual({
       available: true,
       distanceKm: 0.5,
       etaMinutes: 30 + 2 + 10,
+      fee: '29.00',
+    });
+  });
+
+  it('reports opening hours and whether the restaurant is open now', async () => {
+    const [summary] = await service(
+      new InMemoryCatalog([closed]),
+    ).listRestaurants(query());
+
+    expect(summary).toMatchObject({
+      isOpen: false,
+      opensAt: '16:00',
+      closesAt: '23:00',
     });
   });
 
@@ -156,7 +183,7 @@ describe('CatalogService', () => {
       name: 'Lunch',
       discountPercent: 50,
     }).add(fries, 2);
-    const service = new CatalogService(
+    const catalogService = service(
       new InMemoryCatalog(
         [],
         new Map([
@@ -171,7 +198,7 @@ describe('CatalogService', () => {
       ),
     );
 
-    const detail = await service.getRestaurant('near', atRynok);
+    const detail = await catalogService.getRestaurant('near', atRynok);
 
     expect(detail.delivery?.etaMinutes).toBe(42);
     expect(detail.menu[0].components[0]).toMatchObject({
@@ -183,10 +210,10 @@ describe('CatalogService', () => {
   });
 
   it('throws NotFoundException for an unknown restaurant', async () => {
-    const service = new CatalogService(new InMemoryCatalog([]));
+    const catalogService = service(new InMemoryCatalog([]));
 
-    await expect(service.getRestaurant('missing', {})).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      catalogService.getRestaurant('missing', {}),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

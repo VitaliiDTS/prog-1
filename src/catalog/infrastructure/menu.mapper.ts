@@ -11,6 +11,7 @@ export interface MenuComponentRow {
   name: string;
   description: string;
   price: string | null;
+  weightGrams: number | null;
   discountPercent: number;
   available: boolean;
   position: number;
@@ -70,6 +71,7 @@ function toItem(row: MenuComponentRow): MenuItem {
     name: row.name,
     description: row.description,
     price: Money.parse(row.price),
+    weightGrams: row.weightGrams,
     available: row.available,
   });
 }

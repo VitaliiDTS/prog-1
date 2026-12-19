@@ -6,6 +6,7 @@ import type {
 } from './catalog.dto.js';
 import { ComboMeal } from './domain/combo-meal.js';
 import type { DeliveryEstimate } from './domain/delivery-estimate.js';
+import { formatTime } from './domain/opening-hours.js';
 import type { MenuComponent } from './domain/menu-component.js';
 import type { MenuSection } from './domain/menu-section.js';
 import type { Restaurant } from './domain/restaurant.js';
@@ -13,6 +14,7 @@ import type { Restaurant } from './domain/restaurant.js';
 export function toRestaurantSummary(
   restaurant: Restaurant,
   estimate: DeliveryEstimate | null,
+  minuteOfDay: number,
 ): RestaurantSummaryDto {
   return {
     id: restaurant.id,
@@ -23,12 +25,15 @@ export function toRestaurantSummary(
     priceLevel: restaurant.priceLevel,
     minOrder: restaurant.minOrder.toString(),
     avgPrepMinutes: restaurant.avgPrepMinutes,
-    isOpen: restaurant.isOpen,
+    isOpen: restaurant.isOpenAt(minuteOfDay),
+    opensAt: formatTime(restaurant.hours.opensAt),
+    closesAt: formatTime(restaurant.hours.closesAt),
     location: { lat: restaurant.location.lat, lng: restaurant.location.lng },
     delivery: estimate && {
       available: estimate.available,
       distanceKm: roundToTenths(estimate.distanceKm),
       etaMinutes: estimate.etaMinutes,
+      fee: estimate.fee.toString(),
     },
   };
 }
@@ -37,9 +42,10 @@ export function toRestaurantDetail(
   restaurant: Restaurant,
   menu: readonly MenuSection[],
   estimate: DeliveryEstimate | null,
+  minuteOfDay: number,
 ): RestaurantDetailDto {
   return {
-    ...toRestaurantSummary(restaurant, estimate),
+    ...toRestaurantSummary(restaurant, estimate, minuteOfDay),
     menu: menu.map(toMenuSection),
   };
 }
@@ -62,6 +68,7 @@ function toMenuComponent(component: MenuComponent): MenuComponentDto {
       price: component.price().toString(),
       fullPrice: component.fullPrice().toString(),
       discountPercent: component.discountPercent,
+      weightGrams: component.weightGrams(),
       available: component.isAvailable(),
       parts: component.contents().map((part) => ({
         quantity: part.quantity,
@@ -75,6 +82,7 @@ function toMenuComponent(component: MenuComponent): MenuComponentDto {
     name: component.name,
     description: component.description,
     price: component.price().toString(),
+    weightGrams: component.weightGrams(),
     available: component.isAvailable(),
   };
 }

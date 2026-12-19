@@ -1,4 +1,13 @@
-import { DeliveryEstimate } from './delivery-estimate.js';
+import { Money } from '../../common/money.js';
+import { DeliveryEstimate as Estimate } from './delivery-estimate.js';
+
+const fee = Money.parse('29');
+
+class DeliveryEstimate extends Estimate {
+  constructor(available: boolean, distanceKm: number, etaMinutes: number) {
+    super(available, distanceKm, etaMinutes, fee);
+  }
+}
 
 describe('DeliveryEstimate', () => {
   it('arrives within a limit only when delivery is available', () => {

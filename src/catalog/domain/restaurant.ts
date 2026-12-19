@@ -1,10 +1,13 @@
+import { standardDeliveryFee } from '../../common/delivery-fee.js';
 import {
   estimatedDeliveryMinutes,
+  estimatedRoadKm,
   estimatedRoadMinutes,
 } from '../../common/delivery-time.js';
 import type { GeoPoint } from '../../common/geo-point.js';
 import type { Money } from '../../common/money.js';
 import { DeliveryEstimate } from './delivery-estimate.js';
+import type { OpeningHours } from './opening-hours.js';
 
 export const MIN_PRICE_LEVEL = 1;
 export const MAX_PRICE_LEVEL = 3;
@@ -20,7 +23,8 @@ export interface RestaurantProps {
   minOrder: Money;
   deliveryRadiusKm: number;
   avgPrepMinutes: number;
-  isOpen: boolean;
+  acceptingOrders: boolean;
+  hours: OpeningHours;
 }
 
 export class Restaurant {
@@ -34,7 +38,8 @@ export class Restaurant {
   readonly minOrder: Money;
   readonly deliveryRadiusKm: number;
   readonly avgPrepMinutes: number;
-  readonly isOpen: boolean;
+  readonly acceptingOrders: boolean;
+  readonly hours: OpeningHours;
 
   constructor(props: RestaurantProps) {
     if (
@@ -65,23 +70,30 @@ export class Restaurant {
     this.minOrder = props.minOrder;
     this.deliveryRadiusKm = props.deliveryRadiusKm;
     this.avgPrepMinutes = props.avgPrepMinutes;
-    this.isOpen = props.isOpen;
+    this.acceptingOrders = props.acceptingOrders;
+    this.hours = props.hours;
   }
 
-  canDeliverTo(point: GeoPoint): boolean {
+  isOpenAt(minuteOfDay: number): boolean {
+    return this.acceptingOrders && this.hours.isOpenAt(minuteOfDay);
+  }
+
+  canDeliverTo(point: GeoPoint, minuteOfDay: number): boolean {
     return (
-      this.isOpen && this.location.distanceKm(point) <= this.deliveryRadiusKm
+      this.isOpenAt(minuteOfDay) &&
+      this.location.distanceKm(point) <= this.deliveryRadiusKm
     );
   }
 
-  estimateDelivery(to: GeoPoint): DeliveryEstimate {
+  estimateDelivery(to: GeoPoint, minuteOfDay: number): DeliveryEstimate {
     return new DeliveryEstimate(
-      this.canDeliverTo(to),
+      this.canDeliverTo(to, minuteOfDay),
       this.location.distanceKm(to),
       estimatedDeliveryMinutes(
         this.avgPrepMinutes,
         estimatedRoadMinutes(this.location, to),
       ),
+      standardDeliveryFee(estimatedRoadKm(this.location, to)),
     );
   }
 }

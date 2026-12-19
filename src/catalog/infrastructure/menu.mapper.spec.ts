@@ -17,6 +17,7 @@ const item = (
   name: id,
   description: '',
   price,
+  weightGrams: null,
   discountPercent: 0,
   available: true,
   position,

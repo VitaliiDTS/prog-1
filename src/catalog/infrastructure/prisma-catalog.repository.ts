@@ -9,6 +9,7 @@ import {
   type RestaurantFilter,
   type RestaurantWithMenu,
 } from '../catalog.repository.js';
+import { OpeningHours } from '../domain/opening-hours.js';
 import { Restaurant } from '../domain/restaurant.js';
 import { toMenu } from './menu.mapper.js';
 
@@ -71,6 +72,7 @@ export class PrismaCatalogRepository extends CatalogRepository {
       name: component.name,
       description: component.description,
       price: component.price === null ? null : component.price.toFixed(2),
+      weightGrams: component.weightGrams,
       discountPercent: component.discountPercent,
       available: component.available,
       position: component.position,
@@ -102,6 +104,7 @@ function toRestaurant(row: RestaurantRow): Restaurant {
     minOrder: Money.parse(row.minOrder.toFixed(2)),
     deliveryRadiusKm: row.deliveryRadiusKm.toNumber(),
     avgPrepMinutes: row.avgPrepMinutes,
-    isOpen: row.isOpen,
+    acceptingOrders: row.isOpen,
+    hours: new OpeningHours(row.opensMinute, row.closesMinute),
   });
 }

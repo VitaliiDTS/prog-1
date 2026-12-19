@@ -43,6 +43,8 @@ model Restaurant {
   deliveryRadiusKm Decimal             @map("delivery_radius_km") @db.Decimal(5, 2)
   avgPrepMinutes   Int                 @map("avg_prep_minutes")
   isOpen           Boolean             @default(true) @map("is_open")
+  opensMinute      Int                 @default(0) @map("opens_minute") @db.SmallInt
+  closesMinute     Int                 @default(0) @map("closes_minute") @db.SmallInt
   createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   cuisines         RestaurantCuisine[]
   sections         MenuSection[]
@@ -82,6 +84,7 @@ model MenuComponent {
   name            String
   description     String            @default("")
   price           Decimal?          @db.Decimal(10, 2)
+  weightGrams     Int?              @map("weight_grams")
   discountPercent Int               @default(0) @map("discount_percent") @db.SmallInt
   available       Boolean           @default(true)
   position        Int               @default(0)

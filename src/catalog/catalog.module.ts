@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { Clock, SystemClock } from '../common/clock.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { CatalogController } from './catalog.controller.js';
 import { CatalogRepository } from './catalog.repository.js';
@@ -10,6 +11,7 @@ import { PrismaCatalogRepository } from './infrastructure/prisma-catalog.reposit
   controllers: [CatalogController],
   providers: [
     CatalogService,
+    { provide: Clock, useClass: SystemClock },
     { provide: CatalogRepository, useClass: PrismaCatalogRepository },
   ],
 })

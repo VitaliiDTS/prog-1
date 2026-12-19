@@ -1,8 +1,11 @@
+import type { Money } from '../../common/money.js';
+
 export class DeliveryEstimate {
   constructor(
     readonly available: boolean,
     readonly distanceKm: number,
     readonly etaMinutes: number,
+    readonly fee: Money,
   ) {}
 
   arrivesWithin(minutes: number): boolean {

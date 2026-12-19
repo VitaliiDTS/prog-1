@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { Clock, minuteOfDay } from '../common/clock.js';
 import { GeoPoint } from '../common/geo-point.js';
 import type {
   CuisineDto,
@@ -18,7 +19,10 @@ interface Listing {
 
 @Injectable()
 export class CatalogService {
-  constructor(private readonly catalog: CatalogRepository) {}
+  constructor(
+    private readonly catalog: CatalogRepository,
+    private readonly clock: Clock,
+  ) {}
 
   listCuisines(): Promise<CuisineDto[]> {
     return this.catalog.findCuisines();
@@ -33,11 +37,12 @@ export class CatalogService {
       search: query.q,
     });
     const customer = toPoint(query);
+    const now = minuteOfDay(this.clock.now());
     const { maxEta } = query;
     return restaurants
       .map((restaurant) => ({
         restaurant,
-        estimate: customer && restaurant.estimateDelivery(customer),
+        estimate: customer && restaurant.estimateDelivery(customer, now),
       }))
       .filter(
         ({ estimate }) =>
@@ -45,7 +50,7 @@ export class CatalogService {
       )
       .sort(query.sort === 'eta' ? byDeliveryTime : byName)
       .map(({ restaurant, estimate }) =>
-        toRestaurantSummary(restaurant, estimate),
+        toRestaurantSummary(restaurant, estimate, now),
       );
   }
 
@@ -58,10 +63,12 @@ export class CatalogService {
       throw new NotFoundException(`Restaurant ${id} not found`);
     }
     const customer = toPoint(location);
+    const now = minuteOfDay(this.clock.now());
     return toRestaurantDetail(
       found.restaurant,
       found.menu,
-      customer && found.restaurant.estimateDelivery(customer),
+      customer && found.restaurant.estimateDelivery(customer, now),
+      now,
     );
   }
 }
