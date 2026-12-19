@@ -65,7 +65,7 @@ To run the web app as well, follow the README in [prog-1-front](https://github.c
 | `npm run db:deploy` | Applies migrations to the database |
 | `npm run db:migrate` | Creates a migration after a schema change |
 | `npm run db:check` | Fails if the migrations and `schema.prisma` disagree |
-| `npm run db:seed` | Fills the catalog with restaurants in Lviv and creates the admin |
+| `npm run db:seed` | Fills the catalog with nine real restaurants in Lviv and creates the admin |
 | `npm run db:studio` | Opens Prisma Studio |
 
 CI runs the same checks (`.github/workflows/ci.yml`).
@@ -78,14 +78,20 @@ All routes start with `/api`.
 | --- | --- | --- |
 | GET | `/health` | Health check |
 | GET | `/cuisines` | Cuisines for the catalog filter |
-| GET | `/restaurants` | Restaurants. Filters: `cuisine` (slug), `priceLevel` (1–3), `q` (name). With `lat` and `lng` each restaurant gets a delivery estimate, and `maxEta` and `sort=eta` become available |
-| GET | `/restaurants/:id` | A restaurant with its menu. Combo prices come from the Composite. Accepts `lat` and `lng` |
+| GET | `/restaurants` | Restaurants with `opensAt`, `closesAt` and `isOpen` (open right now, Kyiv time). Filters: `cuisine` (slug), `priceLevel` (1–3), `q` (name). With `lat` and `lng` each restaurant gets a delivery estimate with `etaMinutes` and `fee`, and `maxEta` and `sort=eta` become available |
+| GET | `/restaurants/:id` | A restaurant with its menu. Dishes have `weightGrams`; combo prices and weights come from the Composite. Accepts `lat` and `lng` |
 | POST | `/auth/register` | Creates a customer account. Body: `email`, `password` (8–128 characters), `name`, optional `phone`. Returns a session |
 | POST | `/auth/login` | Body: `email`, `password`. Returns a session |
 | GET | `/auth/me` | The signed-in user |
 | GET | `/users` | All users, admins only |
 
 Money is returned as a decimal string in UAH, for example `"185.00"`.
+
+Standard delivery costs 29 UAH for the first kilometre of road and 10 UAH for each kilometre after it. The road distance is the straight line times 1.3.
+
+### Catalog data
+
+The seed holds nine real places in central Lviv. Dishes and prices come from their public menus on Glovo, Bolt Food and their own sites, some from the same chain in other cities, so they can differ from today's prices in Lviv. Coordinates and some opening hours are approximate. The "Leleka sets" are combos invented for the demo. The data is for this course project only.
 
 ### Authentication
 
@@ -119,7 +125,7 @@ Modules:
 
 | Module | Responsibility | Design patterns | Status |
 | --- | --- | --- | --- |
-| `common` | Env schema, Money, GeoPoint, delivery time rules, auth decorators | | done |
+| `common` | Env schema, Money, GeoPoint, delivery time and fee rules, Kyiv clock, auth decorators | | done |
 | `prisma` | Database access | | done |
 | `catalog` | Restaurants, menus, combo meals | Composite | done |
 | `events` | Domain events | | planned |
