@@ -15,6 +15,12 @@ export interface RestaurantFilter {
   ids?: string[];
 }
 
+export interface RestaurantChange {
+  isOpen?: boolean;
+  opensMinute?: number;
+  closesMinute?: number;
+}
+
 export interface RestaurantWithMenu {
   restaurant: Restaurant;
   menu: MenuSection[];
@@ -30,4 +36,14 @@ export abstract class CatalogRepository {
   ): Promise<RestaurantWithMenu | null>;
 
   abstract findRatings(ids: readonly string[]): Promise<Map<string, Rating>>;
+
+  abstract updateRestaurant(
+    id: string,
+    change: RestaurantChange,
+  ): Promise<boolean>;
+
+  abstract setComponentAvailable(
+    id: string,
+    available: boolean,
+  ): Promise<boolean>;
 }

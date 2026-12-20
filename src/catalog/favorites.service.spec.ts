@@ -35,6 +35,14 @@ class FakeCatalog extends CatalogRepository {
   async findRatings(): Promise<Map<string, Rating>> {
     return new Map();
   }
+
+  async updateRestaurant(): Promise<boolean> {
+    return true;
+  }
+
+  async setComponentAvailable(): Promise<boolean> {
+    return true;
+  }
 }
 
 class FakeFavorites extends FavoriteRepository {

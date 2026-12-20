@@ -54,3 +54,25 @@ export const restaurantIdSchema = z.uuid();
 
 export type LocationQuery = z.infer<typeof locationQuerySchema>;
 export type ListRestaurantsQuery = z.infer<typeof listRestaurantsQuerySchema>;
+
+const time = z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, 'Expected HH:MM');
+
+export const editRestaurantSchema = z
+  .object({
+    isOpen: z.boolean().optional(),
+    opensAt: time.optional(),
+    closesAt: time.optional(),
+  })
+  .refine(
+    (body) => Object.values(body).some((value) => value !== undefined),
+    'Change at least one thing',
+  )
+  .refine(
+    (body) => (body.opensAt === undefined) === (body.closesAt === undefined),
+    { message: 'Pass both opensAt and closesAt', path: ['closesAt'] },
+  );
+
+export const editDishSchema = z.object({ available: z.boolean() });
+
+export type EditRestaurantBody = z.infer<typeof editRestaurantSchema>;
+export type EditDishBody = z.infer<typeof editDishSchema>;
