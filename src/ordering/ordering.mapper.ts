@@ -40,6 +40,7 @@ export function toOrder(view: OrderView, role: Role): OrderDto {
       name: line.name,
       unitPrice: line.unitPrice.toString(),
       quantity: line.quantity,
+      note: line.note,
       total: line.total().toString(),
     })),
     foodSubtotal: order.price.foodSubtotal.toString(),

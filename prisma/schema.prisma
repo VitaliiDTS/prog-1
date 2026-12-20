@@ -199,6 +199,7 @@ model OrderLine {
   name        String
   unitPrice   Decimal        @map("unit_price") @db.Decimal(10, 2)
   quantity    Int
+  note        String         @default("")
   position    Int            @default(0)
   order       Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
   component   MenuComponent? @relation(fields: [componentId], references: [id], onDelete: SetNull)

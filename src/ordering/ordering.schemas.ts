@@ -5,6 +5,7 @@ import { PAYMENT_METHODS } from './domain/payment-method.js';
 const cartItem = z.object({
   componentId: z.uuid(),
   quantity: z.int().min(1).max(20),
+  note: z.string().trim().max(200).optional(),
 });
 
 const items = z.array(cartItem).min(1).max(30);

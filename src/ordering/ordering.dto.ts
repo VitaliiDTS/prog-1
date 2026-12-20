@@ -28,6 +28,7 @@ export interface OrderLineDto {
   name: string;
   unitPrice: string;
   quantity: number;
+  note: string;
   total: string;
 }
 

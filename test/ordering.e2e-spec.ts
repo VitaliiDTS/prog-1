@@ -86,7 +86,7 @@ describe('Ordering (e2e, seeded database)', () => {
 
   const cart = (quantity = 10) => ({
     restaurantId: restaurant.id,
-    items: [{ componentId: dish.id, quantity }],
+    items: [{ componentId: dish.id, quantity, note: 'No onions, please' }],
   });
 
   const placeCardOrder = async (quantity = 10) =>
@@ -169,6 +169,7 @@ describe('Ordering (e2e, seeded database)', () => {
 
     expect(placed.order.foodSubtotal).toBe(expected.toFixed(2));
     expect(placed.order.lines[0].unitPrice).toBe(dish.price);
+    expect(placed.order.lines[0].note).toBe('No onions, please');
     expect(placed.order.status).toBe('PENDING_PAYMENT');
     expect(placed.order.needsPayment).toBe(true);
   });

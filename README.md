@@ -84,7 +84,7 @@ All routes start with `/api`.
 | POST | `/auth/login` | Body: `email`, `password`. Returns a session |
 | GET | `/auth/me` | The signed-in user |
 | GET | `/users` | All users, admins only |
-| POST | `/orders/quote` | Price and time for standard, express and pickup. Body: `restaurantId`, `items` (`componentId`, `quantity`), optional `address` (`text`, `lat`, `lng`). Public |
+| POST | `/orders/quote` | Price and time for standard, express and pickup. Body: `restaurantId`, `items` (`componentId`, `quantity`, optional `note` for the kitchen), optional `address` (`text`, `lat`, `lng`). Public |
 | POST | `/orders` | Places an order. Body: the quote body plus `deliveryType`, `paymentMethod` and an optional `comment`. Delivery needs an address, pickup takes none |
 | GET | `/orders` | The signed-in customer's orders, newest first |
 | GET | `/orders/:id` | One order with its lines, price and status history |

@@ -6,6 +6,7 @@ export class OrderLine {
     readonly name: string,
     readonly unitPrice: Money,
     readonly quantity: number,
+    readonly note = '',
   ) {
     if (!Number.isInteger(quantity) || quantity <= 0) {
       throw new RangeError(`Quantity must be a positive integer: ${quantity}`);

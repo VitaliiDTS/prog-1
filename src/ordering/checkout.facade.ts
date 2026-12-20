@@ -29,6 +29,7 @@ import { PaymentOutcome, PaymentStrategies } from './payment-strategies.js';
 export interface CartItem {
   componentId: string;
   quantity: number;
+  note?: string;
 }
 
 export interface AddressInput {
@@ -205,6 +206,7 @@ export class CheckoutFacade {
         component.name,
         component.price,
         item.quantity,
+        item.note ?? '',
       );
     });
   }
