@@ -86,6 +86,8 @@ All routes start with `/api`.
 | GET | `/auth/me` | The signed-in user |
 | PATCH | `/auth/me` | Changes the signed-in user's name and phone |
 | GET | `/users` | All users, admins only |
+| GET | `/loyalty` | Points, the regular-customer status, the Leleka Plus card and the last 20 ledger entries |
+| POST | `/loyalty/plus` | Buys or renews Leleka Plus through the test bank. Body: `approved` |
 | GET | `/favorites` | The signed-in customer's favourite restaurants, newest first. Query: `lat`, `lng` |
 | GET | `/favorites/ids` | The same list as plain restaurant ids, for the hearts in the catalog |
 | PUT | `/restaurants/:id/favorite` | Adds a favourite. Adding it twice changes nothing |
@@ -122,6 +124,18 @@ On top of the dishes every order pays a service fee of 5%, at least 9 UAH. There
 The server never trusts prices from the client: it reads them from the database and stores a name and price snapshot on every order line, so a later menu change leaves old orders alone. Before pricing it checks that the restaurant is open, that every dish is available, that the address is inside the delivery radius and that the cart reaches the minimum order; a broken rule gives 422 with a `problem` code (`RESTAURANT_CLOSED`, `ITEM_UNAVAILABLE`, `OUT_OF_DELIVERY_ZONE`, `BELOW_MINIMUM_ORDER`, `CASH_LIMIT_EXCEEDED`). An action the order's state forbids gives 409.
 
 Card payments go through a mock bank: the order waits in `PENDING_PAYMENT`, the customer approves or declines it on the Leleka Test Bank page, and the gateway either places the order or cancels it. No card numbers are collected anywhere. Cash orders are placed straight away and are paid to the courier.
+
+### Loyalty
+
+A delivered order gives 1 point for every 10 UAH of food. A point is worth 1 UAH at checkout, and points can pay for at most 30% of an order; the server clamps whatever the client asks for to that and to the balance. After 5 delivered orders a customer is a regular and takes 5% off the dishes. "Leleka Plus" costs 199 UAH for 30 days through the test bank and covers standard delivery (an express order still pays the 30 UAH surcharge).
+
+The three price changes are **Decorator**s around the base `PriceCalculator`, applied in that order, each adding a named line to the order:
+
+```text
+PointsPayment( FreeStandardDelivery( RegularCustomerDiscount( BasePriceCalculator ) ) )
+```
+
+Points are spent when the order is created and come back if it is cancelled. They are awarded when the order reaches `DELIVERED`, once per order, from the `ordering` module's own subscriber — `loyalty` knows nothing about orders.
 
 ### Order lifecycle and notifications
 
@@ -207,13 +221,13 @@ Modules:
 | --- | --- | --- | --- |
 | `common` | Env schema, Money, GeoPoint, delivery time and fee rules, Kyiv clock, auth decorators | | done |
 | `prisma` | Database access | | done |
-| `catalog` | Restaurants, menus, combo meals | Composite | done |
+| `catalog` | Restaurants, menus, combo meals, favourites | Composite | done |
 | `events` | Domain events | Observer | done |
 | `identity` | Sign-up, sign-in, users and roles | | done |
 | `geo` | Routes and address search | Adapter | done |
 | `payment` | Payments via a mock bank | Adapter | done |
-| `loyalty` | Bonus points, regular customers, premium | | planned |
-| `ordering` | Orders and checkout | Facade, Builder, State, Strategy, Decorator | checkout and lifecycle done, Decorator planned |
+| `loyalty` | Points, regular customers, Leleka Plus | | done |
+| `ordering` | Orders and checkout | Facade, Builder, State, Strategy, Decorator | done |
 | `delivery` | The courier ride and live tracking | Observer | done |
 | `notification` | In-app notifications | Observer, Factory Method | done |
 | `review` | Reviews and ratings | | planned |
@@ -235,6 +249,6 @@ Inside a module: `*.controller.ts` → `*.service.ts` and facades → `domain/` 
 - [x] **v0.4** Checkout
 - [x] Order lifecycle and notifications
 - [x] **v0.6** Delivery and live tracking
-- [ ] Customer account and loyalty
+- [x] Customer account and loyalty
 - [ ] **v0.8** Admin panel
 - [ ] **v1.0** Integration tests and API docs
