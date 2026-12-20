@@ -84,10 +84,30 @@ All routes start with `/api`.
 | POST | `/auth/login` | Body: `email`, `password`. Returns a session |
 | GET | `/auth/me` | The signed-in user |
 | GET | `/users` | All users, admins only |
+| POST | `/orders/quote` | Price and time for standard, express and pickup. Body: `restaurantId`, `items` (`componentId`, `quantity`), optional `address` (`text`, `lat`, `lng`). Public |
+| POST | `/orders` | Places an order. Body: the quote body plus `deliveryType`, `paymentMethod` and an optional `comment`. Delivery needs an address, pickup takes none |
+| GET | `/orders` | The signed-in customer's orders, newest first |
+| GET | `/orders/:id` | One order with its lines, price and status history |
+| POST | `/orders/:id/payment` | Body: `approved`. The test bank either places the order or cancels it |
+| POST | `/orders/:id/cancel` | Body: optional `reason`. Only while the state allows it |
 
 Money is returned as a decimal string in UAH, for example `"185.00"`.
 
 Standard delivery costs 29 UAH for the first kilometre of road and 10 UAH for each kilometre after it. The road distance is the straight line times 1.3.
+
+### Checkout
+
+| Delivery | Fee | Estimated time |
+| --- | --- | --- |
+| Standard | 29 UAH + 10 UAH per started kilometre over the first | preparation + road + 10 minutes of courier queue |
+| Express | the standard fee + 30 UAH | preparation + road, no queue |
+| Pickup | free | preparation only |
+
+On top of the dishes every order pays a service fee of 5%, at least 9 UAH. There is no small-order fee: every seeded restaurant already has a minimum order of at least 150 UAH, so it could never apply. Cash on delivery is limited to 3,000 UAH.
+
+The server never trusts prices from the client: it reads them from the database and stores a name and price snapshot on every order line, so a later menu change leaves old orders alone. Before pricing it checks that the restaurant is open, that every dish is available, that the address is inside the delivery radius and that the cart reaches the minimum order; a broken rule gives 422 with a `problem` code (`RESTAURANT_CLOSED`, `ITEM_UNAVAILABLE`, `OUT_OF_DELIVERY_ZONE`, `BELOW_MINIMUM_ORDER`, `CASH_LIMIT_EXCEEDED`). An action the order's state forbids gives 409.
+
+Card payments go through a mock bank: the order waits in `PENDING_PAYMENT`, the customer approves or declines it on the Leleka Test Bank page, and the gateway either places the order or cancels it. No card numbers are collected anywhere. Cash orders are placed straight away and are paid to the courier.
 
 ### Catalog data
 
@@ -114,7 +134,9 @@ src/
 ├─ common/            env schema, Money, GeoPoint, auth decorators
 ├─ prisma/            PrismaService
 ├─ identity/          users, roles, sign-up and sign-in, guards
-└─ catalog/           restaurants, menus and combo meals
+├─ catalog/           restaurants, menus and combo meals
+├─ payment/           the payment gateway port and the mock bank adapter
+└─ ordering/          cart quotes, checkout, orders and their lifecycle
 prisma/
 ├─ schema.prisma
 ├─ migrations/
@@ -131,9 +153,9 @@ Modules:
 | `events` | Domain events | | planned |
 | `identity` | Sign-up, sign-in, users and roles | | done |
 | `geo` | Routes via OSRM | Adapter | planned |
-| `payment` | Payments via a mock bank | Adapter | planned |
+| `payment` | Payments via a mock bank | Adapter | done |
 | `loyalty` | Bonus points, regular customers, premium | | planned |
-| `ordering` | Orders and checkout | Facade, Builder, State, Strategy, Decorator | planned |
+| `ordering` | Orders and checkout | Facade, Builder, State, Strategy, Decorator | checkout done, Decorator planned |
 | `delivery` | Dispatch, courier assignment, tracking | Observer, Strategy | planned |
 | `notification` | In-app and email notifications | Observer, Factory Method | planned |
 | `review` | Reviews and ratings | | planned |
@@ -152,7 +174,7 @@ Inside a module: `*.controller.ts` → `*.service.ts` and facades → `domain/` 
 - [x] **v0.1** Project skeleton, Docker Compose, CI, module boundaries
 - [x] Catalog with Prisma and the first migration
 - [x] Sign-up, sign-in, JWT and roles
-- [ ] **v0.4** Checkout
+- [x] **v0.4** Checkout
 - [ ] Order lifecycle and notifications
 - [ ] **v0.6** Delivery and live tracking
 - [ ] Customer account and loyalty
