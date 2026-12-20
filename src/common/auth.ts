@@ -26,6 +26,11 @@ export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
 
 export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);
 
+export const OptionalUser = createParamDecorator(
+  (_data: unknown, context: ExecutionContext): AuthUser | undefined =>
+    context.switchToHttp().getRequest<AuthRequest>().user,
+);
+
 export const CurrentUser = createParamDecorator(
   (_data: unknown, context: ExecutionContext): AuthUser => {
     const { user } = context.switchToHttp().getRequest<AuthRequest>();

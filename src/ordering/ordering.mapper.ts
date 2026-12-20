@@ -5,6 +5,7 @@ import type { OrderView } from './order.repository.js';
 
 export function toCartQuote(quote: CartQuote): CartQuoteDto {
   return {
+    loyalty: quote.loyalty,
     restaurantId: quote.restaurantId,
     restaurantName: quote.restaurantName,
     isOpen: quote.isOpen,
@@ -18,8 +19,13 @@ export function toCartQuote(quote: CartQuote): CartQuoteDto {
       unavailableReason: option.unavailableReason,
       deliveryFee: option.deliveryFee.toString(),
       serviceFee: option.serviceFee.toString(),
+      adjustments: option.adjustments.map((adjustment) => ({
+        label: adjustment.label,
+        amount: adjustment.amount.toString(),
+      })),
       total: option.total.toString(),
       etaMinutes: option.etaMinutes,
+      pointsUsed: option.pointsUsed,
     })),
   };
 }

@@ -10,7 +10,12 @@ import {
   Sse,
 } from '@nestjs/common';
 import type { Observable } from 'rxjs';
-import { type AuthUser, CurrentUser, Public } from '../common/auth.js';
+import {
+  type AuthUser,
+  CurrentUser,
+  OptionalUser,
+  Public,
+} from '../common/auth.js';
 import { CheckoutFacade } from './checkout.facade.js';
 import { OrderStream } from './order-stream.js';
 import type { CartQuoteDto, OrderDto, PlacedOrderDto } from './ordering.dto.js';
@@ -42,9 +47,10 @@ export class OrderingController {
   @Post('orders/quote')
   @HttpCode(HttpStatus.OK)
   async quote(
+    @OptionalUser() user: AuthUser | undefined,
     @Body({ schema: quoteSchema }) body: QuoteBody,
   ): Promise<CartQuoteDto> {
-    return toCartQuote(await this.checkout.quote(body));
+    return toCartQuote(await this.checkout.quote(body, user?.id));
   }
 
   @Post('orders')

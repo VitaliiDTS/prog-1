@@ -11,6 +11,14 @@ import {
 } from '../common/delivery-time.js';
 import { GeoPoint } from '../common/geo-point.js';
 import { Money } from '../common/money.js';
+import { LoyaltyService } from '../loyalty/loyalty.service.js';
+import type { LoyaltyStatus } from '../loyalty/loyalty.status.js';
+import { NO_LOYALTY } from '../loyalty/loyalty.status.js';
+import {
+  maxPointsFor,
+  POINT_VALUE,
+  REGULAR_DISCOUNT_PERCENT,
+} from '../loyalty/loyalty.rules.js';
 import { DeliveryAddress } from './domain/delivery-address.js';
 import { DELIVERY_TYPES, type DeliveryType } from './domain/delivery-type.js';
 import { deliveryOption } from './domain/delivery-option.js';
@@ -20,9 +28,19 @@ import { OrderValidationError } from './domain/ordering-errors.js';
 import { OrderValidator } from './domain/order-validator.js';
 import type { PaymentMethod } from './domain/payment-method.js';
 import {
+  FreeStandardDelivery,
+  PointsPayment,
+  RegularCustomerDiscount,
+} from './domain/loyalty-pricing.js';
+import {
   BasePriceCalculator,
   type PriceCalculator,
+  type PricingContext,
 } from './domain/price-calculator.js';
+import type {
+  Adjustment,
+  PriceBreakdown,
+} from './domain/price-breakdown.js';
 import { OrderEvents } from './order-events.js';
 import { OrderRepository, type PaymentRecord } from './order.repository.js';
 import { PaymentOutcome, PaymentStrategies } from './payment-strategies.js';
@@ -43,6 +61,7 @@ export interface QuoteRequest {
   restaurantId: string;
   items: CartItem[];
   address?: AddressInput;
+  usePoints?: number;
 }
 
 export interface CheckoutRequest extends QuoteRequest {
@@ -57,11 +76,14 @@ export interface OptionQuote {
   unavailableReason: string | null;
   deliveryFee: Money;
   serviceFee: Money;
+  adjustments: readonly Adjustment[];
   total: Money;
   etaMinutes: number;
+  pointsUsed: number;
 }
 
 export interface CartQuote {
+  loyalty: LoyaltyStatus;
   restaurantId: string;
   restaurantName: string;
   isOpen: boolean;
@@ -87,10 +109,15 @@ export class CheckoutFacade {
     private readonly payments: PaymentStrategies,
     private readonly orders: OrderRepository,
     private readonly publisher: OrderEvents,
+    private readonly loyalty: LoyaltyService,
     private readonly clock: Clock,
   ) {}
 
-  async quote(request: QuoteRequest): Promise<CartQuote> {
+  async quote(request: QuoteRequest, customerId?: string): Promise<CartQuote> {
+    const status =
+      customerId === undefined
+        ? NO_LOYALTY
+        : await this.loyalty.statusFor(customerId);
     const restaurant = await this.restaurant(request.restaurantId);
     const lines = this.toLines(restaurant, request.items);
     const foodSubtotal = subtotal(lines);
@@ -108,7 +135,22 @@ export class CheckoutFacade {
       restaurant.location.distanceKm(address.point) <=
         restaurant.deliveryRadiusKm;
 
+    const options = DELIVERY_TYPES.map((type) =>
+      this.quoteOption(
+        type,
+        restaurant,
+        foodSubtotal,
+        roadKm,
+        roadMinutes,
+        address,
+        inZone,
+        status,
+        request.usePoints ?? 0,
+      ),
+    );
+
     return {
+      loyalty: status,
       restaurantId: restaurant.id,
       restaurantName: restaurant.name,
       isOpen: restaurant.isOpen,
@@ -116,17 +158,7 @@ export class CheckoutFacade {
       foodSubtotal,
       belowMinimum: foodSubtotal.kop < restaurant.minOrder.kop,
       unavailableItems: this.unavailable(restaurant, request.items),
-      options: DELIVERY_TYPES.map((type) =>
-        this.quoteOption(
-          type,
-          restaurant,
-          foodSubtotal,
-          roadKm,
-          roadMinutes,
-          address,
-          inZone,
-        ),
-      ),
+      options,
     };
   }
 
@@ -155,7 +187,12 @@ export class CheckoutFacade {
       address === null
         ? 0
         : estimatedRoadMinutes(restaurant.location, address.point);
-    const price = this.pricing.calculate({ foodSubtotal, roadKm, option });
+    const status = await this.loyalty.statusFor(customerId);
+    const { price, pointsUsed } = this.price(
+      { foodSubtotal, roadKm, option },
+      status,
+      request.usePoints ?? 0,
+    );
     this.validator.afterPricing(request.paymentMethod, price);
 
     const order = Order.builder()
@@ -180,10 +217,12 @@ export class CheckoutFacade {
         .forMethod('CASH')
         .pay(built, true, this.clock.now());
       await this.orders.create(built, cashPayment(built));
+      await this.loyalty.spend(customerId, built.id, pointsUsed);
       await this.publisher.statusChanged(built, restaurant.name, null);
       return { order: built, outcome };
     }
     await this.orders.create(built, null);
+    await this.loyalty.spend(customerId, built.id, pointsUsed);
     await this.publisher.statusChanged(built, restaurant.name, null);
     return {
       order: built,
@@ -239,9 +278,15 @@ export class CheckoutFacade {
     roadMinutes: number,
     address: DeliveryAddress | null,
     inZone: boolean,
+    status: LoyaltyStatus,
+    wantedPoints: number,
   ): OptionQuote {
     const option = deliveryOption(type);
-    const price = this.pricing.calculate({ foodSubtotal, roadKm, option });
+    const { price, pointsUsed } = this.price(
+      { foodSubtotal, roadKm, option },
+      status,
+      wantedPoints,
+    );
     return {
       type,
       available: option.needsAddress() ? address !== null && inZone : true,
@@ -252,8 +297,41 @@ export class CheckoutFacade {
       ),
       deliveryFee: price.deliveryFee,
       serviceFee: price.serviceFee,
+      adjustments: price.adjustments,
       total: price.total(),
       etaMinutes: option.etaMinutes(restaurant.avgPrepMinutes, roadMinutes),
+      pointsUsed,
+    };
+  }
+
+  private price(
+    context: PricingContext,
+    status: LoyaltyStatus,
+    wantedPoints: number,
+  ): { price: PriceBreakdown; pointsUsed: number } {
+    let calculator: PriceCalculator = this.pricing;
+    if (status.regular) {
+      calculator = new RegularCustomerDiscount(
+        calculator,
+        REGULAR_DISCOUNT_PERCENT,
+      );
+    }
+    if (status.plus) {
+      calculator = new FreeStandardDelivery(calculator);
+    }
+    const beforePoints = calculator.calculate(context);
+    const pointsUsed = maxPointsFor(
+      beforePoints.total(),
+      Math.min(status.points, Math.max(0, Math.trunc(wantedPoints))),
+    );
+    if (pointsUsed === 0) {
+      return { price: beforePoints, pointsUsed: 0 };
+    }
+    return {
+      price: new PointsPayment(calculator, pointsUsed, POINT_VALUE).calculate(
+        context,
+      ),
+      pointsUsed,
     };
   }
 }

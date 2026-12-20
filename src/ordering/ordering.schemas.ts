@@ -16,10 +16,13 @@ const address = z.object({
   lng: z.number().min(-180).max(180),
 });
 
+const usePoints = z.int().min(0).max(100000).optional();
+
 export const quoteSchema = z.object({
   restaurantId: z.uuid(),
   items,
   address: address.optional(),
+  usePoints,
 });
 
 export const placeOrderSchema = z
@@ -30,6 +33,7 @@ export const placeOrderSchema = z
     paymentMethod: z.enum(PAYMENT_METHODS),
     address: address.optional(),
     comment: z.string().trim().max(300).optional(),
+    usePoints,
   })
   .refine(
     (body) => (body.deliveryType === 'PICKUP') === (body.address === undefined),

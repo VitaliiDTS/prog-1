@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../common/auth.js';
 import { Clock } from '../common/clock.js';
+import { LoyaltyService } from '../loyalty/loyalty.service.js';
 import type { Order } from './domain/order.js';
 import { OrderEvents } from './order-events.js';
 import { OrderRepository, type OrderView } from './order.repository.js';
@@ -16,6 +17,7 @@ export class OrderingService {
     private readonly orders: OrderRepository,
     private readonly payments: PaymentStrategies,
     private readonly publisher: OrderEvents,
+    private readonly loyalty: LoyaltyService,
     private readonly clock: Clock,
   ) {}
 
@@ -69,6 +71,7 @@ export class OrderingService {
     order.cancel(user.role, reason, this.clock.now());
     await this.payments.forMethod(order.paymentMethod).refund(order);
     await this.orders.markRefunded(order.id);
+    await this.loyalty.refund(order.customerId, order.id);
     await this.orders.updateStatus(order, null);
     await this.publisher.statusChanged(order, view.restaurantName, previous);
     return { ...view, order, history: await this.historyOf(id) };

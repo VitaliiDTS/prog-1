@@ -17,6 +17,7 @@ import {
 
 const withDetails = {
   lines: { orderBy: { position: 'asc' } },
+  adjustments: { orderBy: { position: 'asc' } },
   history: { orderBy: { at: 'asc' } },
   payments: true,
   restaurant: { select: { name: true, avgPrepMinutes: true } },
@@ -65,6 +66,13 @@ export class PrismaOrderRepository extends OrderRepository {
             quantity: line.quantity,
             note: line.note,
             position,
+          })),
+        },
+        adjustments: {
+          create: order.price.adjustments.map((adjustment, position) => ({
+            position,
+            label: adjustment.label,
+            amount: adjustment.amount.toString(),
           })),
         },
         history: { create: order.history.map((entry) => ({ ...entry })) },
@@ -204,10 +212,12 @@ function toPrice(row: OrderRow): PriceBreakdown {
   const foodSubtotal = Money.parse(row.foodSubtotal.toFixed(2));
   const deliveryFee = Money.parse(row.deliveryFee.toFixed(2));
   const serviceFee = Money.parse(row.serviceFee.toFixed(2));
-  const total = Money.parse(row.total.toFixed(2));
-  const gross = foodSubtotal.plus(deliveryFee).plus(serviceFee);
-  const discount = gross.minus(total);
-  const adjustments =
-    discount.kop === 0 ? [] : [new Adjustment('Discount', discount)];
+  const adjustments = row.adjustments.map(
+    (adjustment) =>
+      new Adjustment(
+        adjustment.label,
+        Money.parse(adjustment.amount.toFixed(2)),
+      ),
+  );
   return new PriceBreakdown(foodSubtotal, deliveryFee, serviceFee, adjustments);
 }

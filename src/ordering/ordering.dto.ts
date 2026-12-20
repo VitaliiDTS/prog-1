@@ -1,5 +1,6 @@
 import type { DeliveryType } from './domain/delivery-type.js';
 import type { OrderStatus } from './domain/order-status.js';
+import type { LoyaltyStatus } from '../loyalty/loyalty.status.js';
 import type { PaymentMethod } from './domain/payment-method.js';
 
 export interface DeliveryOptionQuoteDto {
@@ -8,11 +9,14 @@ export interface DeliveryOptionQuoteDto {
   unavailableReason: string | null;
   deliveryFee: string;
   serviceFee: string;
+  adjustments: AdjustmentDto[];
   total: string;
   etaMinutes: number;
+  pointsUsed: number;
 }
 
 export interface CartQuoteDto {
+  loyalty: LoyaltyStatus;
   restaurantId: string;
   restaurantName: string;
   isOpen: boolean;

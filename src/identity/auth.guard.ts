@@ -20,13 +20,13 @@ export class AuthGuard implements CanActivate {
       IS_PUBLIC_KEY,
       [context.getHandler(), context.getClass()],
     );
-    if (isPublic === true) {
-      return true;
-    }
     const request = context.switchToHttp().getRequest<AuthRequest>();
     const token = bearerToken(request.headers.authorization);
     const user = token === null ? null : await this.tokens.verify(token);
     if (user === null) {
+      if (isPublic === true) {
+        return true;
+      }
       throw new UnauthorizedException();
     }
     request.user = user;
