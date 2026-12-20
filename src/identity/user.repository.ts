@@ -25,4 +25,9 @@ export abstract class UserRepository {
   abstract findAll(): Promise<UserRecord[]>;
 
   abstract create(user: NewUser): Promise<UserRecord>;
+
+  abstract updateProfile(
+    id: string,
+    profile: { name: string; phone: string | null },
+  ): Promise<UserRecord | null>;
 }

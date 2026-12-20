@@ -23,6 +23,23 @@ export const registerSchema = z.object({
     .optional(),
 });
 
+export const updateProfileSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Enter your name')
+    .max(80, 'Use at most 80 characters'),
+  phone: z
+    .string()
+    .trim()
+    .regex(
+      /^\+?[\d\s()-]{7,20}$/,
+      'Enter a phone number like +380 97 123 45 67',
+    )
+    .or(z.literal(''))
+    .optional(),
+});
+
 export const loginSchema = z.object({
   email,
   password: z.string().min(1).max(128),
@@ -30,3 +47,4 @@ export const loginSchema = z.object({
 
 export type RegisterBody = z.infer<typeof registerSchema>;
 export type LoginBody = z.infer<typeof loginSchema>;
+export type UpdateProfileBody = z.infer<typeof updateProfileSchema>;

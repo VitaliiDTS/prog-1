@@ -6,7 +6,11 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { SessionDto, UserDto } from './identity.dto.js';
-import type { LoginBody, RegisterBody } from './identity.schemas.js';
+import type {
+  LoginBody,
+  RegisterBody,
+  UpdateProfileBody,
+} from './identity.schemas.js';
 import { PasswordHasher } from './password-hasher.js';
 import { TokenService } from './token.service.js';
 import {
@@ -59,6 +63,18 @@ export class IdentityService {
 
   async profile(id: string): Promise<UserDto> {
     const user = await this.users.findById(id);
+    if (user === null) {
+      throw new NotFoundException(`User ${id} not found`);
+    }
+    return toUserDto(user);
+  }
+
+  async updateProfile(id: string, input: UpdateProfileBody): Promise<UserDto> {
+    const phone = input.phone?.trim();
+    const user = await this.users.updateProfile(id, {
+      name: input.name,
+      phone: phone === undefined || phone === '' ? null : phone,
+    });
     if (user === null) {
       throw new NotFoundException(`User ${id} not found`);
     }

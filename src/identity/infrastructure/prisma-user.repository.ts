@@ -14,6 +14,7 @@ import {
 } from '../user.repository.js';
 
 const UNIQUE_VIOLATION = 'P2002';
+const RECORD_NOT_FOUND = 'P2025';
 
 const toRole: Record<UserRole, Role> = {
   CUSTOMER: 'customer',
@@ -62,6 +63,27 @@ export class PrismaUserRepository extends UserRepository {
         error.code === UNIQUE_VIOLATION
       ) {
         throw new EmailTakenError(user.email);
+      }
+      throw error;
+    }
+  }
+
+  async updateProfile(
+    id: string,
+    profile: { name: string; phone: string | null },
+  ): Promise<UserRecord | null> {
+    try {
+      const row = await this.prisma.user.update({
+        where: { id },
+        data: profile,
+      });
+      return toRecord(row);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === RECORD_NOT_FOUND
+      ) {
+        return null;
       }
       throw error;
     }

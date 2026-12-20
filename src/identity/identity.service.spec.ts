@@ -40,6 +40,18 @@ class InMemoryUsers extends UserRepository {
     this.users.push(created);
     return created;
   }
+
+  async updateProfile(
+    id: string,
+    profile: { name: string; phone: string | null },
+  ): Promise<UserRecord | null> {
+    const user = this.users.find((candidate) => candidate.id === id);
+    if (user === undefined) {
+      return null;
+    }
+    Object.assign(user, profile);
+    return user;
+  }
 }
 
 class ReversingHasher extends PasswordHasher {
@@ -143,6 +155,35 @@ describe('IdentityService', () => {
     await expect(service.profile(randomUUID())).rejects.toThrow(
       NotFoundException,
     );
+  });
+
+  it('changes the name and the phone', async () => {
+    const session = await service.register(ann);
+
+    const updated = await service.updateProfile(session.user.id, {
+      name: 'Ann Smith',
+      phone: '+380 97 123 45 67',
+    });
+
+    expect(updated.name).toBe('Ann Smith');
+    expect(updated.phone).toBe('+380 97 123 45 67');
+  });
+
+  it('clears the phone when it comes back empty', async () => {
+    const session = await service.register({ ...ann, phone: '+380971234567' });
+
+    const updated = await service.updateProfile(session.user.id, {
+      name: 'Ann',
+      phone: '',
+    });
+
+    expect(updated.phone).toBeNull();
+  });
+
+  it('reports a missing user when changing the profile', async () => {
+    await expect(
+      service.updateProfile(randomUUID(), { name: 'Ghost' }),
+    ).rejects.toThrow(NotFoundException);
   });
 
   it('lists users without password hashes', async () => {

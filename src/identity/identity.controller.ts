@@ -4,12 +4,21 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Patch,
   Post,
 } from '@nestjs/common';
 import { type AuthUser, CurrentUser, Public, Roles } from '../common/auth.js';
 import type { SessionDto, UserDto } from './identity.dto.js';
-import { loginSchema, registerSchema } from './identity.schemas.js';
-import type { LoginBody, RegisterBody } from './identity.schemas.js';
+import {
+  loginSchema,
+  registerSchema,
+  updateProfileSchema,
+} from './identity.schemas.js';
+import type {
+  LoginBody,
+  RegisterBody,
+  UpdateProfileBody,
+} from './identity.schemas.js';
 import { IdentityService } from './identity.service.js';
 
 @Controller()
@@ -34,6 +43,14 @@ export class IdentityController {
   @Get('auth/me')
   me(@CurrentUser() user: AuthUser): Promise<UserDto> {
     return this.identity.profile(user.id);
+  }
+
+  @Patch('auth/me')
+  updateMe(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: updateProfileSchema }) body: UpdateProfileBody,
+  ): Promise<UserDto> {
+    return this.identity.updateProfile(user.id, body);
   }
 
   @Roles('admin')
