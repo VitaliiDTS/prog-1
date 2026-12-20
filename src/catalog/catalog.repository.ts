@@ -11,6 +11,7 @@ export interface RestaurantFilter {
   cuisine?: string;
   priceLevel?: number;
   search?: string;
+  ids?: string[];
 }
 
 export interface RestaurantWithMenu {

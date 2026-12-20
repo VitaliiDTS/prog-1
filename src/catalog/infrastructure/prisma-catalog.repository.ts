@@ -37,6 +37,7 @@ export class PrismaCatalogRepository extends CatalogRepository {
   async findRestaurants(filter: RestaurantFilter): Promise<Restaurant[]> {
     const rows = await this.prisma.restaurant.findMany({
       where: {
+        id: filter.ids ? { in: filter.ids } : undefined,
         priceLevel: filter.priceLevel,
         cuisines: filter.cuisine
           ? { some: { cuisine: { slug: filter.cuisine } } }

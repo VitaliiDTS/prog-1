@@ -59,6 +59,28 @@ export class CatalogService {
       );
   }
 
+  async listByIds(
+    ids: string[],
+    location: LocationQuery,
+  ): Promise<RestaurantSummaryDto[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    const restaurants = await this.catalog.findRestaurants({ ids });
+    const customer = toPoint(location);
+    const now = minuteOfDay(this.clock.now());
+    const wanted = new Map(ids.map((id, index) => [id, index]));
+    return restaurants
+      .sort((a, b) => (wanted.get(a.id) ?? 0) - (wanted.get(b.id) ?? 0))
+      .map((restaurant) =>
+        toRestaurantSummary(
+          restaurant,
+          customer && restaurant.estimateDelivery(customer, now),
+          now,
+        ),
+      );
+  }
+
   async getRestaurant(
     id: string,
     location: LocationQuery,
