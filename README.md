@@ -86,6 +86,10 @@ All routes start with `/api`.
 | GET | `/auth/me` | The signed-in user |
 | PATCH | `/auth/me` | Changes the signed-in user's name and phone |
 | GET | `/users` | All users, admins only |
+| GET | `/admin/orders` | Admin: the 50 newest orders |
+| POST | `/admin/orders/:id/status` | Admin: moves an order on. Body: `status`, `reason` |
+| PATCH | `/admin/restaurants/:id` | Admin: opens or closes a restaurant and sets its hours |
+| PATCH | `/admin/dishes/:id` | Admin: puts a dish on or off the menu. Body: `available` |
 | GET | `/restaurants/:id/reviews` | The rating and the last 20 reviews of a restaurant |
 | GET | `/orders/:id/review` | `{ review }` for your own order, `null` when there is none |
 | POST | `/orders/:id/review` | Reviews your own delivered order. Body: `rating` 1–5, `text` |
@@ -127,6 +131,10 @@ On top of the dishes every order pays a service fee of 5%, at least 9 UAH. There
 The server never trusts prices from the client: it reads them from the database and stores a name and price snapshot on every order line, so a later menu change leaves old orders alone. Before pricing it checks that the restaurant is open, that every dish is available, that the address is inside the delivery radius and that the cart reaches the minimum order; a broken rule gives 422 with a `problem` code (`RESTAURANT_CLOSED`, `ITEM_UNAVAILABLE`, `OUT_OF_DELIVERY_ZONE`, `BELOW_MINIMUM_ORDER`, `CASH_LIMIT_EXCEEDED`). An action the order's state forbids gives 409.
 
 Card payments go through a mock bank: the order waits in `PENDING_PAYMENT`, the customer approves or declines it on the Leleka Test Bank page, and the gateway either places the order or cancels it. No card numbers are collected anywhere. Cash orders are placed straight away and are paid to the courier.
+
+### The admin side
+
+Everything under `/admin` is behind `@Roles('admin')`, checked by the same guard as the rest of the API, so the role is never taken from the browser. The board lists the newest orders and moves one on through the very same state classes the demo progression uses — a step the order cannot take gives 409. The catalog side opens or closes a restaurant, sets its hours and puts a dish on or off the menu. `GET /users` was already admin-only.
 
 ### Reviews
 
