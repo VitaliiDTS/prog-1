@@ -88,6 +88,7 @@ model Restaurant {
   components       MenuComponent[]
   orders           Order[]
   favorites        Favorite[]
+  reviews          Review[]
 
   @@map("restaurants")
 }
@@ -162,6 +163,7 @@ model User {
   notifications Notification[]
   favorites     Favorite[]
   loyalty       LoyaltyAccount?
+  reviews       Review[]
 
   @@map("users")
 }
@@ -233,6 +235,7 @@ model Order {
   adjustments     OrderAdjustment[]
   loyaltyEntries  LoyaltyEntry[]
   notifications   Notification[]
+  review          Review?
 
   @@index([customerId, createdAt(sort: Desc)])
   @@index([restaurantId, status])
@@ -308,4 +311,20 @@ model Notification {
   @@index([userId, createdAt(sort: Desc)])
   @@index([orderId])
   @@map("notifications")
+}
+
+model Review {
+  id           String     @id @default(uuid()) @db.Uuid
+  orderId      String     @unique @map("order_id") @db.Uuid
+  customerId   String     @map("customer_id") @db.Uuid
+  restaurantId String     @map("restaurant_id") @db.Uuid
+  rating       Int        @db.SmallInt
+  text         String     @default("")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  order        Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  customer     User       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, createdAt(sort: Desc)])
+  @@map("reviews")
 }
