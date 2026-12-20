@@ -4,6 +4,7 @@ import { CatalogModule } from './catalog/catalog.module.js';
 import { validateEnv } from './common/env.js';
 import { HealthModule } from './health/health.module.js';
 import { IdentityModule } from './identity/identity.module.js';
+import { OrderingModule } from './ordering/ordering.module.js';
 
 @Module({
   imports: [
@@ -11,6 +12,7 @@ import { IdentityModule } from './identity/identity.module.js';
     IdentityModule,
     HealthModule,
     CatalogModule,
+    OrderingModule,
   ],
 })
 export class AppModule {}

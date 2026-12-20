@@ -1,0 +1,94 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+} from '@nestjs/common';
+import { type AuthUser, CurrentUser, Public } from '../common/auth.js';
+import { CheckoutFacade } from './checkout.facade.js';
+import type { CartQuoteDto, OrderDto, PlacedOrderDto } from './ordering.dto.js';
+import { toCartQuote, toOrder } from './ordering.mapper.js';
+import { OrderingService } from './ordering.service.js';
+import {
+  cancelOrderSchema,
+  confirmPaymentSchema,
+  orderIdSchema,
+  placeOrderSchema,
+  quoteSchema,
+} from './ordering.schemas.js';
+import type {
+  CancelOrderBody,
+  ConfirmPaymentBody,
+  PlaceOrderBody,
+  QuoteBody,
+} from './ordering.schemas.js';
+
+@Controller()
+export class OrderingController {
+  constructor(
+    private readonly checkout: CheckoutFacade,
+    private readonly ordering: OrderingService,
+  ) {}
+
+  @Public()
+  @Post('orders/quote')
+  @HttpCode(HttpStatus.OK)
+  async quote(
+    @Body({ schema: quoteSchema }) body: QuoteBody,
+  ): Promise<CartQuoteDto> {
+    return toCartQuote(await this.checkout.quote(body));
+  }
+
+  @Post('orders')
+  async place(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: placeOrderSchema }) body: PlaceOrderBody,
+  ): Promise<PlacedOrderDto> {
+    const placed = await this.checkout.placeOrder(user.id, body);
+    const view = await this.ordering.view(placed.order.id, user);
+    return {
+      order: toOrder(view, user.role),
+      message: placed.outcome.message,
+      paid: placed.outcome.success && placed.order.status !== 'PENDING_PAYMENT',
+    };
+  }
+
+  @Get('orders')
+  async list(@CurrentUser() user: AuthUser): Promise<OrderDto[]> {
+    const views = await this.ordering.listForCustomer(user.id);
+    return views.map((view) => toOrder(view, user.role));
+  }
+
+  @Get('orders/:id')
+  async one(
+    @CurrentUser() user: AuthUser,
+    @Param('id', { schema: orderIdSchema }) id: string,
+  ): Promise<OrderDto> {
+    return toOrder(await this.ordering.view(id, user), user.role);
+  }
+
+  @Post('orders/:id/payment')
+  @HttpCode(HttpStatus.OK)
+  async pay(
+    @CurrentUser() user: AuthUser,
+    @Param('id', { schema: orderIdSchema }) id: string,
+    @Body({ schema: confirmPaymentSchema }) body: ConfirmPaymentBody,
+  ): Promise<OrderDto> {
+    const view = await this.ordering.confirmPayment(id, user, body.approved);
+    return toOrder(view, user.role);
+  }
+
+  @Post('orders/:id/cancel')
+  @HttpCode(HttpStatus.OK)
+  async cancel(
+    @CurrentUser() user: AuthUser,
+    @Param('id', { schema: orderIdSchema }) id: string,
+    @Body({ schema: cancelOrderSchema }) body: CancelOrderBody,
+  ): Promise<OrderDto> {
+    const view = await this.ordering.cancel(id, user, body.reason ?? null);
+    return toOrder(view, user.role);
+  }
+}
