@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { validateEnv } from './common/env.js';
+import { GeoModule } from './geo/geo.module.js';
 import { HealthModule } from './health/health.module.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { NotificationModule } from './notification/notification.module.js';
@@ -13,6 +14,7 @@ import { OrderingModule } from './ordering/ordering.module.js';
     IdentityModule,
     HealthModule,
     CatalogModule,
+    GeoModule,
     OrderingModule,
     NotificationModule,
   ],

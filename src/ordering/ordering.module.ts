@@ -32,5 +32,6 @@ import { PaymentStrategies } from './payment-strategies.js';
     { provide: OrderRepository, useClass: PrismaOrderRepository },
     { provide: APP_FILTER, useClass: OrderingExceptionFilter },
   ],
+  exports: [OrderingService, OrderEvents, OrderRepository],
 })
 export class OrderingModule {}

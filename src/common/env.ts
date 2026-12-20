@@ -8,6 +8,15 @@ export const envSchema = z.object({
   JWT_TTL_SECONDS: z.coerce.number().int().positive().default(86_400),
   ORDER_AUTO_PROGRESS: z.stringbool().default(true),
   ORDER_MINUTE_SECONDS: z.coerce.number().positive().default(2),
+  OSRM_URL: z.string().default(''),
+  NOMINATIM_URL: z
+    .string()
+    .min(1)
+    .default('https://nominatim.openstreetmap.org'),
+  NOMINATIM_USER_AGENT: z
+    .string()
+    .min(1)
+    .default('Leleka/0.1 (course project)'),
 });
 
 export type Env = z.infer<typeof envSchema>;

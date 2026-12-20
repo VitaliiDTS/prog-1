@@ -14,6 +14,9 @@ describe('validateEnv', () => {
       JWT_TTL_SECONDS: 86_400,
       ORDER_AUTO_PROGRESS: true,
       ORDER_MINUTE_SECONDS: 2,
+      OSRM_URL: '',
+      NOMINATIM_URL: 'https://nominatim.openstreetmap.org',
+      NOMINATIM_USER_AGENT: 'Leleka/0.1 (course project)',
     });
   });
 
