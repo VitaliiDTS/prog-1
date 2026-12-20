@@ -15,7 +15,8 @@ The project lives in two repositories:
 - NestJS 12 (ESM), Vitest, Supertest
 - PostgreSQL 18 in Docker, Prisma ORM 7 with the `pg` driver adapter
 - Zod schemas for configuration and request validation
-- Mailpit as a local SMTP server for notifications
+- Server-sent events for live order status and notifications
+- Mailpit as a local SMTP server, kept for later: notifications are in-app for now
 - dependency-cruiser to enforce module boundaries
 - GitHub Actions on every push and pull request
 
@@ -90,6 +91,11 @@ All routes start with `/api`.
 | GET | `/orders/:id` | One order with its lines, price and status history |
 | POST | `/orders/:id/payment` | Body: `approved`. The test bank either places the order or cancels it |
 | POST | `/orders/:id/cancel` | Body: optional `reason`. Only while the state allows it |
+| GET | `/orders/:id/stream` | Server-sent events for one order: a `status` event right away and one on every later change. A finished order closes the stream |
+| GET | `/notifications` | The signed-in customer's latest 20 notifications and the unread count |
+| GET | `/notifications/stream` | Server-sent events: `unread` on connect, then a `notification` event for every new one |
+| POST | `/notifications/read` | Marks everything as read |
+| POST | `/notifications/:id/read` | Marks one notification as read |
 
 Money is returned as a decimal string in UAH, for example `"185.00"`.
 
@@ -108,6 +114,18 @@ On top of the dishes every order pays a service fee of 5%, at least 9 UAH. There
 The server never trusts prices from the client: it reads them from the database and stores a name and price snapshot on every order line, so a later menu change leaves old orders alone. Before pricing it checks that the restaurant is open, that every dish is available, that the address is inside the delivery radius and that the cart reaches the minimum order; a broken rule gives 422 with a `problem` code (`RESTAURANT_CLOSED`, `ITEM_UNAVAILABLE`, `OUT_OF_DELIVERY_ZONE`, `BELOW_MINIMUM_ORDER`, `CASH_LIMIT_EXCEEDED`). An action the order's state forbids gives 409.
 
 Card payments go through a mock bank: the order waits in `PENDING_PAYMENT`, the customer approves or declines it on the Leleka Test Bank page, and the gateway either places the order or cancels it. No card numbers are collected anywhere. Cash orders are placed straight away and are paid to the courier.
+
+### Order lifecycle and notifications
+
+An order walks through `PENDING_PAYMENT` → `PLACED` → `ACCEPTED` → `PREPARING` → `READY` → `DELIVERING` → `DELIVERED`, or ends in `CANCELLED` or `REJECTED`. Every state is a class that allows only the moves that make sense there, so the order itself decides what may happen next instead of a flag somewhere in a service. Each move is written to `order_status_history` with its timestamp.
+
+A customer may cancel while the order waits for its payment, is placed or is accepted; from `PREPARING` on only an admin may, because the food is already being cooked. A card payment goes back to the card on cancellation; a cash order never charged anything.
+
+Every move publishes one domain event. The subscribers are independent: notifications write an in-app message, the demo progression schedules the next move, and later stages (delivery, loyalty) listen to the same event. A failing subscriber is logged and does not break the others or the request.
+
+For the demo the restaurant answers by itself: the order is accepted about four seconds after it is placed, the kitchen starts cooking four seconds later, cooking takes the restaurant's average preparation time and the ride takes what is left of the estimate. One order minute is `ORDER_MINUTE_SECONDS` real seconds (2 by default), so a whole order finishes in about a minute. Set `ORDER_AUTO_PROGRESS=false` to switch the progression off and move the statuses by hand; the e2e tests run with it off. A pickup order stops at `READY` and waits for the customer.
+
+The notification for each status is built by its own small factory class (Factory Method), so the wording of a status lives in one place and a new status only needs a new factory.
 
 ### Catalog data
 
@@ -135,8 +153,10 @@ src/
 ├─ prisma/            PrismaService
 ├─ identity/          users, roles, sign-up and sign-in, guards
 ├─ catalog/           restaurants, menus and combo meals
+├─ events/            in-process domain events
 ├─ payment/           the payment gateway port and the mock bank adapter
-└─ ordering/          cart quotes, checkout, orders and their lifecycle
+├─ ordering/          cart quotes, checkout, orders and their lifecycle
+└─ notification/      in-app notifications for order statuses
 prisma/
 ├─ schema.prisma
 ├─ migrations/
@@ -150,14 +170,14 @@ Modules:
 | `common` | Env schema, Money, GeoPoint, delivery time and fee rules, Kyiv clock, auth decorators | | done |
 | `prisma` | Database access | | done |
 | `catalog` | Restaurants, menus, combo meals | Composite | done |
-| `events` | Domain events | | planned |
+| `events` | Domain events | Observer | done |
 | `identity` | Sign-up, sign-in, users and roles | | done |
 | `geo` | Routes via OSRM | Adapter | planned |
 | `payment` | Payments via a mock bank | Adapter | done |
 | `loyalty` | Bonus points, regular customers, premium | | planned |
-| `ordering` | Orders and checkout | Facade, Builder, State, Strategy, Decorator | checkout done, Decorator planned |
+| `ordering` | Orders and checkout | Facade, Builder, State, Strategy, Decorator | checkout and lifecycle done, Decorator planned |
 | `delivery` | Dispatch, courier assignment, tracking | Observer, Strategy | planned |
-| `notification` | In-app and email notifications | Observer, Factory Method | planned |
+| `notification` | In-app notifications | Observer, Factory Method | done |
 | `review` | Reviews and ratings | | planned |
 
 Inside a module: `*.controller.ts` → `*.service.ts` and facades → `domain/` (entities and patterns, no NestJS or Prisma) ← `infrastructure/` (Prisma repositories, adapters).
@@ -175,7 +195,7 @@ Inside a module: `*.controller.ts` → `*.service.ts` and facades → `domain/` 
 - [x] Catalog with Prisma and the first migration
 - [x] Sign-up, sign-in, JWT and roles
 - [x] **v0.4** Checkout
-- [ ] Order lifecycle and notifications
+- [x] Order lifecycle and notifications
 - [ ] **v0.6** Delivery and live tracking
 - [ ] Customer account and loyalty
 - [ ] **v0.8** Admin panel
