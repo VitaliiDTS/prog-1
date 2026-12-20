@@ -8,8 +8,13 @@ import type {
 } from './catalog.dto.js';
 import { toRestaurantDetail, toRestaurantSummary } from './catalog.mapper.js';
 import { CatalogRepository } from './catalog.repository.js';
+import type {
+  OrderableItem,
+  RestaurantForOrdering,
+} from './catalog.snapshot.js';
 import type { ListRestaurantsQuery, LocationQuery } from './catalog.schemas.js';
 import type { DeliveryEstimate } from './domain/delivery-estimate.js';
+import type { MenuComponent } from './domain/menu-component.js';
 import type { Restaurant } from './domain/restaurant.js';
 
 interface Listing {
@@ -71,6 +76,36 @@ export class CatalogService {
       now,
     );
   }
+
+  async findForOrdering(id: string): Promise<RestaurantForOrdering | null> {
+    const found = await this.catalog.findRestaurantWithMenu(id);
+    if (!found) {
+      return null;
+    }
+    const { restaurant } = found;
+    return {
+      id: restaurant.id,
+      name: restaurant.name,
+      address: restaurant.address,
+      location: restaurant.location,
+      minOrder: restaurant.minOrder,
+      deliveryRadiusKm: restaurant.deliveryRadiusKm,
+      avgPrepMinutes: restaurant.avgPrepMinutes,
+      isOpen: restaurant.isOpenAt(minuteOfDay(this.clock.now())),
+      items: found.menu.flatMap((section) =>
+        section.components.map(toOrderable),
+      ),
+    };
+  }
+}
+
+function toOrderable(component: MenuComponent): OrderableItem {
+  return {
+    id: component.id,
+    name: component.name,
+    price: component.price(),
+    available: component.isAvailable(),
+  };
 }
 
 function toPoint(location: LocationQuery): GeoPoint | null {

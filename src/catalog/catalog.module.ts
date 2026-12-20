@@ -14,5 +14,6 @@ import { PrismaCatalogRepository } from './infrastructure/prisma-catalog.reposit
     { provide: Clock, useClass: SystemClock },
     { provide: CatalogRepository, useClass: PrismaCatalogRepository },
   ],
+  exports: [CatalogService],
 })
 export class CatalogModule {}
