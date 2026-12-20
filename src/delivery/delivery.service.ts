@@ -29,7 +29,7 @@ import { CourierStream, type CourierPosition } from './courier-stream.js';
 import type { DeliveryDto } from './delivery.dto.js';
 
 const TICK_MS = 1000;
-const SHORTEST_RIDE_SECONDS = 5;
+const SHORTEST_RIDE_SECONDS = 15;
 
 @Injectable()
 export class DeliveryService implements OnModuleInit, OnApplicationShutdown {
