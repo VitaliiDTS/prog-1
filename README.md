@@ -85,6 +85,7 @@ All routes start with `/api`.
 | POST | `/auth/login` | Body: `email`, `password`. Returns a session |
 | GET | `/auth/me` | The signed-in user |
 | GET | `/users` | All users, admins only |
+| GET | `/places` | Address search in Lviv through Nominatim. Query: `q`. Public |
 | POST | `/orders/quote` | Price and time for standard, express and pickup. Body: `restaurantId`, `items` (`componentId`, `quantity`, optional `note` for the kitchen), optional `address` (`text`, `lat`, `lng`). Public |
 | POST | `/orders` | Places an order. Body: the quote body plus `deliveryType`, `paymentMethod` and an optional `comment`. Delivery needs an address, pickup takes none |
 | GET | `/orders` | The signed-in customer's orders, newest first |
@@ -127,6 +128,12 @@ For the demo the restaurant answers by itself: the order is accepted about four 
 
 The notification for each status is built by its own small factory class (Factory Method), so the wording of a status lives in one place and a new status only needs a new factory.
 
+### Routes and addresses
+
+A route between two points comes from a `Router` port. The OSRM adapter asks a routing server for the real road geometry; when `OSRM_URL` is empty or OSRM does not answer in time, the straight-line router takes over with the same 1.3 detour factor the delivery estimates use, so the app always works without OSRM.
+
+Address search goes through the backend, never from the browser: `GET /api/places?q=...` asks Nominatim inside a Lviv bounding box, sends a proper `User-Agent` from `NOMINATIM_USER_AGENT`, keeps at least 1.1 seconds between calls and caches every answer for an hour, as the Nominatim usage policy asks.
+
 ### Catalog data
 
 The seed holds nine real places in central Lviv. Dishes and prices come from their public menus on Glovo, Bolt Food and their own sites, some from the same chain in other cities, so they can differ from today's prices in Lviv. Coordinates and some opening hours are approximate. The "Leleka sets" are combos invented for the demo. The data is for this course project only.
@@ -154,6 +161,7 @@ src/
 ├─ identity/          users, roles, sign-up and sign-in, guards
 ├─ catalog/           restaurants, menus and combo meals
 ├─ events/            in-process domain events
+├─ geo/               routes and address search
 ├─ payment/           the payment gateway port and the mock bank adapter
 ├─ ordering/          cart quotes, checkout, orders and their lifecycle
 └─ notification/      in-app notifications for order statuses
@@ -172,7 +180,7 @@ Modules:
 | `catalog` | Restaurants, menus, combo meals | Composite | done |
 | `events` | Domain events | Observer | done |
 | `identity` | Sign-up, sign-in, users and roles | | done |
-| `geo` | Routes via OSRM | Adapter | planned |
+| `geo` | Routes and address search | Adapter | routing and search done, tracking planned |
 | `payment` | Payments via a mock bank | Adapter | done |
 | `loyalty` | Bonus points, regular customers, premium | | planned |
 | `ordering` | Orders and checkout | Facade, Builder, State, Strategy, Decorator | checkout and lifecycle done, Decorator planned |
