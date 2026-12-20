@@ -1,4 +1,4 @@
-import type { Rating } from '../catalog/domain/rating.js';
+import type { Rating } from '../catalog/catalog.rating.js';
 import type { Review } from './domain/review.js';
 
 export interface ReviewAuthor {

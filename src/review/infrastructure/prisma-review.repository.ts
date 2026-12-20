@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { Rating } from '../../catalog/domain/rating.js';
+import { Rating } from '../../catalog/catalog.rating.js';
 import { Review } from '../domain/review.js';
 import { ReviewRepository, type ReviewAuthor } from '../review.repository.js';
 

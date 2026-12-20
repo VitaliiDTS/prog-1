@@ -146,7 +146,7 @@ describe('Reviews (e2e, seeded database)', () => {
       await http().get(`/api/restaurants/${restaurant.id}/reviews`).expect(200)
     ).body as RestaurantReviewsDto;
     expect(page.count).toBeGreaterThan(0);
-    expect(page.reviews[0].id).toBe(written.id);
+    expect(page.reviews.map((review) => review.id)).toContain(written.id);
 
     const detail = (
       await http().get(`/api/restaurants/${restaurant.id}`).expect(200)

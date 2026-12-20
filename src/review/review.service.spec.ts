@@ -3,7 +3,7 @@ import type { AuthUser } from '../common/auth.js';
 import { Clock } from '../common/clock.js';
 import type { OrderView } from '../ordering/order.repository.js';
 import type { OrderingService } from '../ordering/ordering.service.js';
-import { Rating } from '../catalog/domain/rating.js';
+import { Rating } from '../catalog/catalog.rating.js';
 import type { Review } from './domain/review.js';
 import { ReviewRepository, type ReviewAuthor } from './review.repository.js';
 import { ReviewService } from './review.service.js';
