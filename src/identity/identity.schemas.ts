@@ -8,11 +8,18 @@ export const registerSchema = z.object({
     .string()
     .min(8, 'Use at least 8 characters')
     .max(128, 'Use at most 128 characters'),
-  name: z.string().trim().min(1).max(80),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Enter your name')
+    .max(80, 'Use at most 80 characters'),
   phone: z
     .string()
     .trim()
-    .regex(/^\+?[\d\s()-]{7,20}$/, 'Expected a phone number')
+    .regex(
+      /^\+?[\d\s()-]{7,20}$/,
+      'Enter a phone number like +380 97 123 45 67',
+    )
     .optional(),
 });
 
