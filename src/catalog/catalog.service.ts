@@ -44,7 +44,7 @@ export class CatalogService {
     const customer = toPoint(query);
     const now = minuteOfDay(this.clock.now());
     const { maxEta } = query;
-    return restaurants
+    const listed = restaurants
       .map((restaurant) => ({
         restaurant,
         estimate: customer && restaurant.estimateDelivery(customer, now),
@@ -53,10 +53,13 @@ export class CatalogService {
         ({ estimate }) =>
           maxEta === undefined || (estimate?.arrivesWithin(maxEta) ?? false),
       )
-      .sort(query.sort === 'eta' ? byDeliveryTime : byName)
-      .map(({ restaurant, estimate }) =>
-        toRestaurantSummary(restaurant, estimate, now),
-      );
+      .sort(query.sort === 'eta' ? byDeliveryTime : byName);
+    const ratings = await this.catalog.findRatings(
+      listed.map(({ restaurant }) => restaurant.id),
+    );
+    return listed.map(({ restaurant, estimate }) =>
+      toRestaurantSummary(restaurant, estimate, now, ratings.get(restaurant.id)),
+    );
   }
 
   async listByIds(
@@ -70,6 +73,7 @@ export class CatalogService {
     const customer = toPoint(location);
     const now = minuteOfDay(this.clock.now());
     const wanted = new Map(ids.map((id, index) => [id, index]));
+    const ratings = await this.catalog.findRatings(ids);
     return restaurants
       .sort((a, b) => (wanted.get(a.id) ?? 0) - (wanted.get(b.id) ?? 0))
       .map((restaurant) =>
@@ -77,6 +81,7 @@ export class CatalogService {
           restaurant,
           customer && restaurant.estimateDelivery(customer, now),
           now,
+          ratings.get(restaurant.id),
         ),
       );
   }
@@ -91,11 +96,13 @@ export class CatalogService {
     }
     const customer = toPoint(location);
     const now = minuteOfDay(this.clock.now());
+    const ratings = await this.catalog.findRatings([id]);
     return toRestaurantDetail(
       found.restaurant,
       found.menu,
       customer && found.restaurant.estimateDelivery(customer, now),
       now,
+      ratings.get(id),
     );
   }
 

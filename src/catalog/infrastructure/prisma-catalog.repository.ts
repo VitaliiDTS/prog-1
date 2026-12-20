@@ -10,6 +10,7 @@ import {
   type RestaurantWithMenu,
 } from '../catalog.repository.js';
 import { OpeningHours } from '../domain/opening-hours.js';
+import { Rating } from '../domain/rating.js';
 import { Restaurant } from '../domain/restaurant.js';
 import { toMenu } from './menu.mapper.js';
 
@@ -86,6 +87,24 @@ export class PrismaCatalogRepository extends CatalogRepository {
       restaurant: toRestaurant(row),
       menu: toMenu(row.sections, components),
     };
+  }
+
+  async findRatings(ids: readonly string[]): Promise<Map<string, Rating>> {
+    if (ids.length === 0) {
+      return new Map();
+    }
+    const rows = await this.prisma.review.groupBy({
+      by: ['restaurantId'],
+      where: { restaurantId: { in: [...ids] } },
+      _sum: { rating: true },
+      _count: true,
+    });
+    return new Map(
+      rows.map((row) => [
+        row.restaurantId,
+        new Rating(row._sum.rating ?? 0, row._count),
+      ]),
+    );
   }
 }
 

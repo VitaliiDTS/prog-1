@@ -11,6 +11,11 @@ export interface DeliveryEstimateDto {
   fee: string;
 }
 
+export interface RatingDto {
+  average: number;
+  count: number;
+}
+
 export interface RestaurantSummaryDto {
   id: string;
   name: string;
@@ -24,6 +29,7 @@ export interface RestaurantSummaryDto {
   opensAt: string;
   closesAt: string;
   location: { lat: number; lng: number };
+  rating: RatingDto;
   delivery: DeliveryEstimateDto | null;
 }
 

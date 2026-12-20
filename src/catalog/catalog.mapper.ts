@@ -7,6 +7,7 @@ import type {
 import { ComboMeal } from './domain/combo-meal.js';
 import type { DeliveryEstimate } from './domain/delivery-estimate.js';
 import { formatTime } from './domain/opening-hours.js';
+import { Rating } from './domain/rating.js';
 import type { MenuComponent } from './domain/menu-component.js';
 import type { MenuSection } from './domain/menu-section.js';
 import type { Restaurant } from './domain/restaurant.js';
@@ -15,6 +16,7 @@ export function toRestaurantSummary(
   restaurant: Restaurant,
   estimate: DeliveryEstimate | null,
   minuteOfDay: number,
+  rating: Rating = Rating.NONE,
 ): RestaurantSummaryDto {
   return {
     id: restaurant.id,
@@ -29,6 +31,7 @@ export function toRestaurantSummary(
     opensAt: formatTime(restaurant.hours.opensAt),
     closesAt: formatTime(restaurant.hours.closesAt),
     location: { lat: restaurant.location.lat, lng: restaurant.location.lng },
+    rating: { average: rating.average, count: rating.count },
     delivery: estimate && {
       available: estimate.available,
       distanceKm: roundToTenths(estimate.distanceKm),
@@ -43,9 +46,10 @@ export function toRestaurantDetail(
   menu: readonly MenuSection[],
   estimate: DeliveryEstimate | null,
   minuteOfDay: number,
+  rating: Rating = Rating.NONE,
 ): RestaurantDetailDto {
   return {
-    ...toRestaurantSummary(restaurant, estimate, minuteOfDay),
+    ...toRestaurantSummary(restaurant, estimate, minuteOfDay, rating),
     menu: menu.map(toMenuSection),
   };
 }

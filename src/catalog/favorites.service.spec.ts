@@ -6,6 +6,7 @@ import { CatalogService } from './catalog.service.js';
 import { FavoriteRepository } from './favorite.repository.js';
 import { FavoritesService } from './favorites.service.js';
 import { OpeningHours } from './domain/opening-hours.js';
+import type { Rating } from './domain/rating.js';
 import { Restaurant } from './domain/restaurant.js';
 import { Money } from '../common/money.js';
 import { GeoPoint } from '../common/geo-point.js';
@@ -29,6 +30,10 @@ class FakeCatalog extends CatalogRepository {
 
   async findRestaurantWithMenu() {
     return null;
+  }
+
+  async findRatings(): Promise<Map<string, Rating>> {
+    return new Map();
   }
 }
 

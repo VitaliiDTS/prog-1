@@ -13,6 +13,7 @@ import { CatalogService } from './catalog.service.js';
 import { ComboMeal } from './domain/combo-meal.js';
 import { MenuItem } from './domain/menu-item.js';
 import { OpeningHours } from './domain/opening-hours.js';
+import type { Rating } from './domain/rating.js';
 import { Restaurant, type RestaurantProps } from './domain/restaurant.js';
 
 const rynokSquare = new GeoPoint(49.8419, 24.0315);
@@ -40,6 +41,7 @@ class InMemoryCatalog extends CatalogRepository {
   constructor(
     private readonly restaurants: Restaurant[],
     private readonly menus = new Map<string, RestaurantWithMenu>(),
+    private readonly ratings = new Map<string, Rating>(),
   ) {
     super();
   }
@@ -55,6 +57,10 @@ class InMemoryCatalog extends CatalogRepository {
 
   async findRestaurantWithMenu(id: string): Promise<RestaurantWithMenu | null> {
     return this.menus.get(id) ?? null;
+  }
+
+  async findRatings(): Promise<Map<string, Rating>> {
+    return this.ratings;
   }
 }
 

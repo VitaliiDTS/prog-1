@@ -1,4 +1,5 @@
 import type { MenuSection } from './domain/menu-section.js';
+import type { Rating } from './domain/rating.js';
 import type { Restaurant } from './domain/restaurant.js';
 
 export interface Cuisine {
@@ -27,4 +28,6 @@ export abstract class CatalogRepository {
   abstract findRestaurantWithMenu(
     id: string,
   ): Promise<RestaurantWithMenu | null>;
+
+  abstract findRatings(ids: readonly string[]): Promise<Map<string, Rating>>;
 }
