@@ -150,14 +150,15 @@ model ComboComponent {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  email        String   @unique
-  name         String
-  phone        String?
-  role         UserRole @default(CUSTOMER)
-  passwordHash String   @map("password_hash")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  orders       Order[]
+  id            String         @id @default(uuid()) @db.Uuid
+  email         String         @unique
+  name          String
+  phone         String?
+  role          UserRole       @default(CUSTOMER)
+  passwordHash  String         @map("password_hash")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  orders        Order[]
+  notifications Notification[]
 
   @@map("users")
 }
@@ -178,6 +179,8 @@ model Order {
   serviceFee      Decimal            @map("service_fee") @db.Decimal(10, 2)
   total           Decimal            @db.Decimal(10, 2)
   etaMinutes      Int                @map("eta_minutes")
+  prepMinutes     Int?               @map("prep_minutes")
+  courierId       String?            @map("courier_id")
   closeReason     String?            @map("close_reason")
   createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   statusChangedAt DateTime           @map("status_changed_at") @db.Timestamptz(3)
@@ -186,6 +189,7 @@ model Order {
   lines           OrderLine[]
   history         OrderStatusEntry[]
   payments        Payment[]
+  notifications   Notification[]
 
   @@index([customerId, createdAt(sort: Desc)])
   @@index([restaurantId, status])
@@ -232,4 +236,21 @@ model Payment {
   @@unique([provider, providerRef])
   @@index([orderId])
   @@map("payments")
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  orderId   String?   @map("order_id") @db.Uuid
+  kind      String
+  title     String
+  body      String
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @map("created_at") @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order     Order?    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([orderId])
+  @@map("notifications")
 }
