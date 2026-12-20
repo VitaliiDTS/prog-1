@@ -87,7 +87,7 @@ All routes start with `/api`.
 | PATCH | `/auth/me` | Changes the signed-in user's name and phone |
 | GET | `/users` | All users, admins only |
 | GET | `/restaurants/:id/reviews` | The rating and the last 20 reviews of a restaurant |
-| GET | `/orders/:id/review` | The review of your own order, or `null` |
+| GET | `/orders/:id/review` | `{ review }` for your own order, `null` when there is none |
 | POST | `/orders/:id/review` | Reviews your own delivered order. Body: `rating` 1–5, `text` |
 | GET | `/loyalty` | Points, the regular-customer status, the Leleka Plus card and the last 20 ledger entries |
 | POST | `/loyalty/plus` | Buys or renews Leleka Plus through the test bank. Body: `approved` |

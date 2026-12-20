@@ -8,6 +8,10 @@ export interface ReviewDto {
   createdAt: string;
 }
 
+export interface OrderReviewDto {
+  review: ReviewDto | null;
+}
+
 export interface RestaurantReviewsDto {
   restaurantId: string;
   average: number;

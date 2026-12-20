@@ -117,7 +117,7 @@ describe('ReviewService', () => {
   });
 
   it('has nothing for an order without a review', async () => {
-    expect(await service.forOrder('order-1', ann)).toBeNull();
+    expect(await service.forOrder('order-1', ann)).toEqual({ review: null });
   });
 
   it('counts the restaurant rating', async () => {

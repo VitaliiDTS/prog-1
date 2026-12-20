@@ -1,6 +1,10 @@
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { type AuthUser, CurrentUser, Public } from '../common/auth.js';
-import type { RestaurantReviewsDto, ReviewDto } from './review.dto.js';
+import type {
+  OrderReviewDto,
+  RestaurantReviewsDto,
+  ReviewDto,
+} from './review.dto.js';
 import { idSchema, leaveReviewSchema } from './review.schemas.js';
 import type { LeaveReviewBody } from './review.schemas.js';
 import { ReviewService } from './review.service.js';
@@ -21,7 +25,7 @@ export class ReviewController {
   forOrder(
     @CurrentUser() user: AuthUser,
     @Param('id', { schema: idSchema }) id: string,
-  ): Promise<ReviewDto | null> {
+  ): Promise<OrderReviewDto> {
     return this.reviews.forOrder(id, user);
   }
 

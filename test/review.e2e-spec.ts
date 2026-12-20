@@ -14,6 +14,7 @@ import type { SessionDto } from '../src/identity/identity.dto.js';
 import type { PlacedOrderDto } from '../src/ordering/ordering.dto.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import type {
+  OrderReviewDto,
   RestaurantReviewsDto,
   ReviewDto,
 } from '../src/review/review.dto.js';
@@ -138,8 +139,8 @@ describe('Reviews (e2e, seeded database)', () => {
 
     const mine = (
       await authorized('get', `/api/orders/${orderId}/review`).expect(200)
-    ).body as ReviewDto;
-    expect(mine.id).toBe(written.id);
+    ).body as OrderReviewDto;
+    expect(mine.review?.id).toBe(written.id);
 
     const page = (
       await http().get(`/api/restaurants/${restaurant.id}/reviews`).expect(200)

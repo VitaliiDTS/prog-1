@@ -3,7 +3,11 @@ import { type AuthUser } from '../common/auth.js';
 import { Clock } from '../common/clock.js';
 import { OrderingService } from '../ordering/ordering.service.js';
 import { Review } from './domain/review.js';
-import type { RestaurantReviewsDto, ReviewDto } from './review.dto.js';
+import type {
+  OrderReviewDto,
+  RestaurantReviewsDto,
+  ReviewDto,
+} from './review.dto.js';
 import { type ReviewAuthor, ReviewRepository } from './review.repository.js';
 import type { LeaveReviewBody } from './review.schemas.js';
 
@@ -17,10 +21,10 @@ export class ReviewService {
     private readonly clock: Clock,
   ) {}
 
-  async forOrder(orderId: string, user: AuthUser): Promise<ReviewDto | null> {
+  async forOrder(orderId: string, user: AuthUser): Promise<OrderReviewDto> {
     await this.orders.view(orderId, user);
     const written = await this.reviews.findForOrder(orderId);
-    return written === null ? null : toDto(written);
+    return { review: written === null ? null : toDto(written) };
   }
 
   async leave(
