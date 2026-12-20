@@ -86,6 +86,9 @@ All routes start with `/api`.
 | GET | `/auth/me` | The signed-in user |
 | PATCH | `/auth/me` | Changes the signed-in user's name and phone |
 | GET | `/users` | All users, admins only |
+| GET | `/restaurants/:id/reviews` | The rating and the last 20 reviews of a restaurant |
+| GET | `/orders/:id/review` | The review of your own order, or `null` |
+| POST | `/orders/:id/review` | Reviews your own delivered order. Body: `rating` 1–5, `text` |
 | GET | `/loyalty` | Points, the regular-customer status, the Leleka Plus card and the last 20 ledger entries |
 | POST | `/loyalty/plus` | Buys or renews Leleka Plus through the test bank. Body: `approved` |
 | GET | `/favorites` | The signed-in customer's favourite restaurants, newest first. Query: `lat`, `lng` |
@@ -124,6 +127,10 @@ On top of the dishes every order pays a service fee of 5%, at least 9 UAH. There
 The server never trusts prices from the client: it reads them from the database and stores a name and price snapshot on every order line, so a later menu change leaves old orders alone. Before pricing it checks that the restaurant is open, that every dish is available, that the address is inside the delivery radius and that the cart reaches the minimum order; a broken rule gives 422 with a `problem` code (`RESTAURANT_CLOSED`, `ITEM_UNAVAILABLE`, `OUT_OF_DELIVERY_ZONE`, `BELOW_MINIMUM_ORDER`, `CASH_LIMIT_EXCEEDED`). An action the order's state forbids gives 409.
 
 Card payments go through a mock bank: the order waits in `PENDING_PAYMENT`, the customer approves or declines it on the Leleka Test Bank page, and the gateway either places the order or cancels it. No card numbers are collected anywhere. Cash orders are placed straight away and are paid to the courier.
+
+### Reviews
+
+A review belongs to one delivered order: the customer who placed it writes 1–5 stars and up to 500 characters, once. Every restaurant answer carries `rating` (the average to one decimal and the count), which is 0 and 0 until somebody writes a review — no ratings are seeded, so a fresh database shows real restaurants with no reviews.
 
 ### Loyalty
 
@@ -230,7 +237,7 @@ Modules:
 | `ordering` | Orders and checkout | Facade, Builder, State, Strategy, Decorator | done |
 | `delivery` | The courier ride and live tracking | Observer | done |
 | `notification` | In-app notifications | Observer, Factory Method | done |
-| `review` | Reviews and ratings | | planned |
+| `review` | Reviews and ratings | | done |
 
 Inside a module: `*.controller.ts` → `*.service.ts` and facades → `domain/` (entities and patterns, no NestJS or Prisma) ← `infrastructure/` (Prisma repositories, adapters).
 
