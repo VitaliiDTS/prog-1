@@ -6,6 +6,8 @@ export const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32, 'Use a JWT secret of at least 32 characters'),
   JWT_TTL_SECONDS: z.coerce.number().int().positive().default(86_400),
+  ORDER_AUTO_PROGRESS: z.stringbool().default(true),
+  ORDER_MINUTE_SECONDS: z.coerce.number().positive().default(2),
 });
 
 export type Env = z.infer<typeof envSchema>;

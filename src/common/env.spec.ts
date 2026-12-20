@@ -12,6 +12,8 @@ describe('validateEnv', () => {
       PORT: 3001,
       WEB_ORIGIN: 'http://localhost:3000',
       JWT_TTL_SECONDS: 86_400,
+      ORDER_AUTO_PROGRESS: true,
+      ORDER_MINUTE_SECONDS: 2,
     });
   });
 
@@ -24,6 +26,13 @@ describe('validateEnv', () => {
 
     expect(env.PORT).toBe(4000);
     expect(env.JWT_TTL_SECONDS).toBe(600);
+  });
+
+  it('reads the auto progress switch as a word', () => {
+    expect(
+      validateEnv({ ...required, ORDER_AUTO_PROGRESS: 'false' })
+        .ORDER_AUTO_PROGRESS,
+    ).toBe(false);
   });
 
   it('requires a database url', () => {
