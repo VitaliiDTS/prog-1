@@ -23,6 +23,7 @@ import {
   BasePriceCalculator,
   type PriceCalculator,
 } from './domain/price-calculator.js';
+import { OrderEvents } from './order-events.js';
 import { OrderRepository, type PaymentRecord } from './order.repository.js';
 import { PaymentOutcome, PaymentStrategies } from './payment-strategies.js';
 
@@ -85,6 +86,7 @@ export class CheckoutFacade {
     private readonly validator: OrderValidator,
     private readonly payments: PaymentStrategies,
     private readonly orders: OrderRepository,
+    private readonly publisher: OrderEvents,
     private readonly clock: Clock,
   ) {}
 
@@ -178,9 +180,11 @@ export class CheckoutFacade {
         .forMethod('CASH')
         .pay(built, true, this.clock.now());
       await this.orders.create(built, cashPayment(built));
+      await this.publisher.statusChanged(built, restaurant.name, null);
       return { order: built, outcome };
     }
     await this.orders.create(built, null);
+    await this.publisher.statusChanged(built, restaurant.name, null);
     return {
       order: built,
       outcome: new PaymentOutcome(true, 'Confirm the payment in the test bank'),

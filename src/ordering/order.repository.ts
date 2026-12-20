@@ -17,6 +17,7 @@ export interface PaymentRecord {
 export interface OrderView {
   order: Order;
   restaurantName: string;
+  restaurantPrepMinutes: number;
   history: StatusEntry[];
 }
 
@@ -35,6 +36,8 @@ export abstract class OrderRepository {
   abstract findView(id: string): Promise<OrderView | null>;
 
   abstract listForCustomer(customerId: string): Promise<OrderView[]>;
+
+  abstract listOpen(): Promise<OrderView[]>;
 
   abstract markRefunded(orderId: string): Promise<void>;
 }

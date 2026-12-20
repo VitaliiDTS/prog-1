@@ -6,6 +6,7 @@ import {
 import type { AuthUser } from '../common/auth.js';
 import { Clock } from '../common/clock.js';
 import type { Order } from './domain/order.js';
+import { OrderEvents } from './order-events.js';
 import { OrderRepository, type OrderView } from './order.repository.js';
 import { PaymentStrategies } from './payment-strategies.js';
 
@@ -14,6 +15,7 @@ export class OrderingService {
   constructor(
     private readonly orders: OrderRepository,
     private readonly payments: PaymentStrategies,
+    private readonly publisher: OrderEvents,
     private readonly clock: Clock,
   ) {}
 
@@ -37,6 +39,7 @@ export class OrderingService {
   ): Promise<OrderView> {
     const view = await this.view(id, user);
     const { order } = view;
+    const previous = order.status;
     const outcome = await this.payments
       .forMethod(order.paymentMethod)
       .pay(order, approved, this.clock.now());
@@ -51,6 +54,7 @@ export class OrderingService {
           }
         : null,
     );
+    await this.publisher.statusChanged(order, view.restaurantName, previous);
     return { ...view, order, history: await this.historyOf(id) };
   }
 
@@ -61,10 +65,12 @@ export class OrderingService {
   ): Promise<OrderView> {
     const view = await this.view(id, user);
     const { order } = view;
+    const previous = order.status;
     order.cancel(user.role, reason, this.clock.now());
     await this.payments.forMethod(order.paymentMethod).refund(order);
     await this.orders.markRefunded(order.id);
     await this.orders.updateStatus(order, null);
+    await this.publisher.statusChanged(order, view.restaurantName, previous);
     return { ...view, order, history: await this.historyOf(id) };
   }
 

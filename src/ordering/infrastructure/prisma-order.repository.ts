@@ -6,6 +6,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { DeliveryAddress } from '../domain/delivery-address.js';
 import { Order } from '../domain/order.js';
+import { ORDER_STATUSES, isTerminal } from '../domain/order-status.js';
 import { OrderLine } from '../domain/order-line.js';
 import { Adjustment, PriceBreakdown } from '../domain/price-breakdown.js';
 import {
@@ -18,7 +19,7 @@ const withDetails = {
   lines: { orderBy: { position: 'asc' } },
   history: { orderBy: { at: 'asc' } },
   payments: true,
-  restaurant: { select: { name: true } },
+  restaurant: { select: { name: true, avgPrepMinutes: true } },
 } satisfies Prisma.OrderInclude;
 
 type OrderRow = Prisma.OrderGetPayload<{ include: typeof withDetails }>;
@@ -51,6 +52,8 @@ export class PrismaOrderRepository extends OrderRepository {
         serviceFee: order.price.serviceFee.toString(),
         total: order.price.total().toString(),
         etaMinutes: order.etaMinutes,
+        prepMinutes: order.prepMinutes,
+        courierId: order.courierId,
         closeReason: order.closeReason,
         createdAt: order.createdAt,
         statusChangedAt: order.statusChangedAt,
@@ -80,6 +83,8 @@ export class PrismaOrderRepository extends OrderRepository {
       data: {
         status: order.status,
         statusChangedAt: order.statusChangedAt,
+        prepMinutes: order.prepMinutes,
+        courierId: order.courierId,
         closeReason: order.closeReason,
         history: latest === undefined ? undefined : { create: [{ ...latest }] },
         payments: payment === null ? undefined : { create: [toRow(payment)] },
@@ -109,6 +114,17 @@ export class PrismaOrderRepository extends OrderRepository {
     return rows.map(toView);
   }
 
+  async listOpen(): Promise<OrderView[]> {
+    const rows = await this.prisma.order.findMany({
+      where: {
+        status: { in: ORDER_STATUSES.filter((status) => !isTerminal(status)) },
+      },
+      include: withDetails,
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.map(toView);
+  }
+
   async markRefunded(orderId: string): Promise<void> {
     await this.prisma.payment.updateMany({
       where: { orderId, status: 'CHARGED' },
@@ -130,6 +146,7 @@ function toView(row: OrderRow): OrderView {
   return {
     order: toOrder(row),
     restaurantName: row.restaurant.name,
+    restaurantPrepMinutes: row.restaurant.avgPrepMinutes,
     history: row.history.map((entry) => ({
       status: entry.status,
       at: entry.at,
@@ -163,8 +180,8 @@ function toOrder(row: OrderRow): Order {
     status: row.status,
     statusChangedAt: row.statusChangedAt,
     paymentRef: card?.providerRef ?? null,
-    courierId: null,
-    prepMinutes: null,
+    courierId: row.courierId,
+    prepMinutes: row.prepMinutes,
     closeReason: row.closeReason,
   });
 }
