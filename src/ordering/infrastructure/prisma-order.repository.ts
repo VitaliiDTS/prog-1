@@ -133,6 +133,15 @@ export class PrismaOrderRepository extends OrderRepository {
     return rows.map(toView);
   }
 
+  async listRecent(limit: number): Promise<OrderView[]> {
+    const rows = await this.prisma.order.findMany({
+      include: withDetails,
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+    });
+    return rows.map(toView);
+  }
+
   async markRefunded(orderId: string): Promise<void> {
     await this.prisma.payment.updateMany({
       where: { orderId, status: 'CHARGED' },

@@ -14,6 +14,7 @@ import { OrderProgress } from './order-progress.js';
 import { OrderRewards } from './order-rewards.js';
 import { OrderStream } from './order-stream.js';
 import { OrderRepository } from './order.repository.js';
+import { AdminOrderController } from './admin-order.controller.js';
 import { OrderingController } from './ordering.controller.js';
 import { OrderingExceptionFilter } from './ordering.filter.js';
 import { OrderingService } from './ordering.service.js';
@@ -27,7 +28,7 @@ import { PaymentStrategies } from './payment-strategies.js';
     PaymentModule,
     LoyaltyModule,
   ],
-  controllers: [OrderingController],
+  controllers: [OrderingController, AdminOrderController],
   providers: [
     CheckoutFacade,
     OrderingService,

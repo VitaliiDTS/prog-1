@@ -66,6 +66,10 @@ class FakeOrders extends OrderRepository {
     return Promise.resolve([...this.views.values()]);
   }
 
+  listRecent(limit: number): Promise<OrderView[]> {
+    return Promise.resolve([...this.views.values()].slice(0, limit));
+  }
+
   markRefunded(_orderId: string): Promise<void> {
     return Promise.resolve();
   }

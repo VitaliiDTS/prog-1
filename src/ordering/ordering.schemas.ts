@@ -2,6 +2,15 @@ import { z } from 'zod';
 import { DELIVERY_TYPES } from './domain/delivery-type.js';
 import { PAYMENT_METHODS } from './domain/payment-method.js';
 
+const STAFF_STATUSES = [
+  'ACCEPTED',
+  'PREPARING',
+  'READY',
+  'DELIVERING',
+  'DELIVERED',
+  'REJECTED',
+] as const;
+
 const cartItem = z.object({
   componentId: z.uuid(),
   quantity: z.int().min(1).max(20),
@@ -57,3 +66,10 @@ export type QuoteBody = z.infer<typeof quoteSchema>;
 export type PlaceOrderBody = z.infer<typeof placeOrderSchema>;
 export type ConfirmPaymentBody = z.infer<typeof confirmPaymentSchema>;
 export type CancelOrderBody = z.infer<typeof cancelOrderSchema>;
+
+export const moveOrderSchema = z.object({
+  status: z.enum(STAFF_STATUSES),
+  reason: z.string().trim().max(200).optional(),
+});
+
+export type MoveOrderBody = z.infer<typeof moveOrderSchema>;

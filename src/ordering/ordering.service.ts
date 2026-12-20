@@ -7,6 +7,7 @@ import type { AuthUser } from '../common/auth.js';
 import { Clock } from '../common/clock.js';
 import { LoyaltyService } from '../loyalty/loyalty.service.js';
 import type { Order } from './domain/order.js';
+import type { OrderStatus } from './domain/order-status.js';
 import { OrderEvents } from './order-events.js';
 import { OrderRepository, type OrderView } from './order.repository.js';
 import { PaymentStrategies } from './payment-strategies.js';
@@ -23,6 +24,51 @@ export class OrderingService {
 
   listForCustomer(customerId: string): Promise<OrderView[]> {
     return this.orders.listForCustomer(customerId);
+  }
+
+  listRecent(limit: number): Promise<OrderView[]> {
+    return this.orders.listRecent(limit);
+  }
+
+  async moveOn(
+    id: string,
+    user: AuthUser,
+    next: OrderStatus,
+    reason: string | null,
+  ): Promise<OrderView> {
+    const view = await this.view(id, user);
+    const { order } = view;
+    const previous = order.status;
+    const at = this.clock.now();
+    switch (next) {
+      case 'ACCEPTED':
+        order.accept(view.restaurantPrepMinutes, at);
+        break;
+      case 'PREPARING':
+        order.startCooking(at);
+        break;
+      case 'READY':
+        order.markReady(at);
+        break;
+      case 'DELIVERING':
+        if (order.courierId === null) {
+          order.assignCourier(this.orders.nextId());
+        }
+        order.pickUp(at);
+        break;
+      case 'DELIVERED':
+        if (order.status === 'READY') {
+          order.pickUp(at);
+        } else {
+          order.deliver(at);
+        }
+        break;
+      default:
+        order.reject(reason ?? 'The restaurant cannot take this order', at);
+    }
+    await this.orders.updateStatus(order, null);
+    await this.publisher.statusChanged(order, view.restaurantName, previous);
+    return { ...view, order, history: await this.historyOf(id) };
   }
 
   async view(id: string, user: AuthUser): Promise<OrderView> {

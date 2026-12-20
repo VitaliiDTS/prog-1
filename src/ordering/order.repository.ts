@@ -39,5 +39,7 @@ export abstract class OrderRepository {
 
   abstract listOpen(): Promise<OrderView[]>;
 
+  abstract listRecent(limit: number): Promise<OrderView[]>;
+
   abstract markRefunded(orderId: string): Promise<void>;
 }
