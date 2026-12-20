@@ -15,6 +15,15 @@ services:
       timeout: 3s
       retries: 10
 
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v26.11.0
+    profiles: ["osrm"]
+    command: osrm-routed --algorithm mld /data/lviv.osrm
+    volumes:
+      - ./osrm:/data
+    ports:
+      - "127.0.0.1:5000:5000"
+
   mailpit:
     image: axllent/mailpit:v1.35.1
     ports:

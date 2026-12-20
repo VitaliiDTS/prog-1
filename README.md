@@ -92,6 +92,8 @@ All routes start with `/api`.
 | GET | `/orders/:id` | One order with its lines, price and status history |
 | POST | `/orders/:id/payment` | Body: `approved`. The test bank either places the order or cancels it |
 | POST | `/orders/:id/cancel` | Body: optional `reason`. Only while the state allows it |
+| GET | `/orders/:id/delivery` | The restaurant, the address, the road between them and where the courier is now |
+| GET | `/orders/:id/courier` | Server-sent events with the courier's position while the order is on its way |
 | GET | `/orders/:id/stream` | Server-sent events for one order: a `status` event right away and one on every later change. A finished order closes the stream |
 | GET | `/notifications` | The signed-in customer's latest 20 notifications and the unread count |
 | GET | `/notifications/stream` | Server-sent events: `unread` on connect, then a `notification` event for every new one |
@@ -124,13 +126,35 @@ A customer may cancel while the order waits for its payment, is placed or is acc
 
 Every move publishes one domain event. The subscribers are independent: notifications write an in-app message, the demo progression schedules the next move, and later stages (delivery, loyalty) listen to the same event. A failing subscriber is logged and does not break the others or the request.
 
-For the demo the restaurant answers by itself: the order is accepted about four seconds after it is placed, the kitchen starts cooking four seconds later, cooking takes the restaurant's average preparation time and the ride takes what is left of the estimate. One order minute is `ORDER_MINUTE_SECONDS` real seconds (2 by default), so a whole order finishes in about a minute. Set `ORDER_AUTO_PROGRESS=false` to switch the progression off and move the statuses by hand; the e2e tests run with it off. A pickup order stops at `READY` and waits for the customer.
+For the demo the restaurant answers by itself: the order is accepted about four seconds after it is placed, the kitchen starts cooking four seconds later, and cooking takes the restaurant's average preparation time. The last leg belongs to the courier: once the order is `DELIVERING`, the `delivery` module rides the real route and marks the order delivered when it arrives. One order minute is `ORDER_MINUTE_SECONDS` real seconds (2 by default), so a whole order finishes in about a minute. Set `ORDER_AUTO_PROGRESS=false` to switch the progression off and move the statuses by hand; the e2e tests run with it off. A pickup order stops at `READY` and waits for the customer.
 
 The notification for each status is built by its own small factory class (Factory Method), so the wording of a status lives in one place and a new status only needs a new factory.
+
+### The courier ride
+
+When an order turns `DELIVERING`, the `delivery` module asks the `geo` module for the road from the restaurant to the address and rides it: a `CourierRun` knows where the courier is at any moment, a one-second timer pushes that position to `GET /orders/:id/courier` and the order is marked delivered at the end. The ride takes the route's own travel time compressed by `ORDER_MINUTE_SECONDS`, so it matches the rest of the demo. Open orders that were already on their way pick up where they were when the API restarts.
 
 ### Routes and addresses
 
 A route between two points comes from a `Router` port. The OSRM adapter asks a routing server for the real road geometry; when `OSRM_URL` is empty or OSRM does not answer in time, the straight-line router takes over with the same 1.3 detour factor the delivery estimates use, so the app always works without OSRM.
+
+#### A real routing server, if you want one
+
+OSRM is in `compose.yml` behind the `osrm` profile, so it never starts by accident. Preparing its data takes one evening of disk and patience:
+
+```bash
+mkdir -p osrm && cd osrm
+curl -O https://download.geofabrik.de/europe/ukraine-latest.osm.pbf
+brew install osmium-tool
+osmium extract -b 23.90,49.76,24.16,49.95 -o lviv.osm.pbf ukraine-latest.osm.pbf
+cd ..
+docker compose run --rm --entrypoint osrm-extract osrm -p /opt/car.lua /data/lviv.osm.pbf
+docker compose run --rm --entrypoint osrm-partition osrm /data/lviv.osrm
+docker compose run --rm --entrypoint osrm-customize osrm /data/lviv.osrm
+docker compose --profile osrm up -d osrm
+```
+
+Then put `OSRM_URL=http://localhost:5000` in `.env` and restart the API. Without osmium you can run the same three steps on the whole Ukraine file, but it needs much more memory and time. The `osrm/` folder is not in the repository.
 
 Address search goes through the backend, never from the browser: `GET /api/places?q=...` asks Nominatim inside a Lviv bounding box, sends a proper `User-Agent` from `NOMINATIM_USER_AGENT`, keeps at least 1.1 seconds between calls and caches every answer for an hour, as the Nominatim usage policy asks.
 
@@ -162,6 +186,7 @@ src/
 ├─ catalog/           restaurants, menus and combo meals
 ├─ events/            in-process domain events
 ├─ geo/               routes and address search
+├─ delivery/          the courier on its way
 ├─ payment/           the payment gateway port and the mock bank adapter
 ├─ ordering/          cart quotes, checkout, orders and their lifecycle
 └─ notification/      in-app notifications for order statuses
@@ -180,11 +205,11 @@ Modules:
 | `catalog` | Restaurants, menus, combo meals | Composite | done |
 | `events` | Domain events | Observer | done |
 | `identity` | Sign-up, sign-in, users and roles | | done |
-| `geo` | Routes and address search | Adapter | routing and search done, tracking planned |
+| `geo` | Routes and address search | Adapter | done |
 | `payment` | Payments via a mock bank | Adapter | done |
 | `loyalty` | Bonus points, regular customers, premium | | planned |
 | `ordering` | Orders and checkout | Facade, Builder, State, Strategy, Decorator | checkout and lifecycle done, Decorator planned |
-| `delivery` | Dispatch, courier assignment, tracking | Observer, Strategy | planned |
+| `delivery` | The courier ride and live tracking | Observer | done |
 | `notification` | In-app notifications | Observer, Factory Method | done |
 | `review` | Reviews and ratings | | planned |
 
@@ -204,7 +229,7 @@ Inside a module: `*.controller.ts` → `*.service.ts` and facades → `domain/` 
 - [x] Sign-up, sign-in, JWT and roles
 - [x] **v0.4** Checkout
 - [x] Order lifecycle and notifications
-- [ ] **v0.6** Delivery and live tracking
+- [x] **v0.6** Delivery and live tracking
 - [ ] Customer account and loyalty
 - [ ] **v0.8** Admin panel
 - [ ] **v1.0** Integration tests and API docs
