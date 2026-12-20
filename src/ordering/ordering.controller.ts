@@ -4,11 +4,15 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  type MessageEvent,
   Param,
   Post,
+  Sse,
 } from '@nestjs/common';
+import type { Observable } from 'rxjs';
 import { type AuthUser, CurrentUser, Public } from '../common/auth.js';
 import { CheckoutFacade } from './checkout.facade.js';
+import { OrderStream } from './order-stream.js';
 import type { CartQuoteDto, OrderDto, PlacedOrderDto } from './ordering.dto.js';
 import { toCartQuote, toOrder } from './ordering.mapper.js';
 import { OrderingService } from './ordering.service.js';
@@ -31,6 +35,7 @@ export class OrderingController {
   constructor(
     private readonly checkout: CheckoutFacade,
     private readonly ordering: OrderingService,
+    private readonly orderStream: OrderStream,
   ) {}
 
   @Public()
@@ -68,6 +73,15 @@ export class OrderingController {
     @Param('id', { schema: orderIdSchema }) id: string,
   ): Promise<OrderDto> {
     return toOrder(await this.ordering.view(id, user), user.role);
+  }
+
+  @Sse('orders/:id/stream')
+  async stream(
+    @CurrentUser() user: AuthUser,
+    @Param('id', { schema: orderIdSchema }) id: string,
+  ): Promise<Observable<MessageEvent>> {
+    const view = await this.ordering.view(id, user);
+    return this.orderStream.forOrder(view.order);
   }
 
   @Post('orders/:id/payment')
