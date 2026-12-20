@@ -87,6 +87,7 @@ model Restaurant {
   sections         MenuSection[]
   components       MenuComponent[]
   orders           Order[]
+  favorites        Favorite[]
 
   @@map("restaurants")
 }
@@ -159,8 +160,21 @@ model User {
   createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   orders        Order[]
   notifications Notification[]
+  favorites     Favorite[]
 
   @@map("users")
+}
+
+model Favorite {
+  userId       String     @map("user_id") @db.Uuid
+  restaurantId String     @map("restaurant_id") @db.Uuid
+  createdAt    DateTime   @map("created_at") @db.Timestamptz(3)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@id([userId, restaurantId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("favorites")
 }
 
 model Order {
