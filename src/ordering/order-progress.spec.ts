@@ -109,8 +109,7 @@ describe('OrderProgress', () => {
 
   const settings = (enabled: boolean) =>
     ({
-      get: (key: keyof Env) =>
-        key === 'ORDER_AUTO_PROGRESS' ? enabled : 1,
+      get: (key: keyof Env) => (key === 'ORDER_AUTO_PROGRESS' ? enabled : 1),
     }) as unknown as ConfigService<Env, true>;
 
   const build = async (order: Order, enabled = true) => {
@@ -140,21 +139,15 @@ describe('OrderProgress', () => {
     vi.useRealTimers();
   });
 
-  it('walks a delivery order from placed to delivered', async () => {
+  it('walks a delivery order from placed to the courier', async () => {
     const order = placedOrder();
     const { seen, progress } = await build(order);
 
     await vi.advanceTimersByTimeAsync(60_000);
     progress.onApplicationShutdown();
 
-    expect(order.status).toBe('DELIVERED');
-    expect(seen).toEqual([
-      'ACCEPTED',
-      'PREPARING',
-      'READY',
-      'DELIVERING',
-      'DELIVERED',
-    ]);
+    expect(order.status).toBe('DELIVERING');
+    expect(seen).toEqual(['ACCEPTED', 'PREPARING', 'READY', 'DELIVERING']);
     expect(order.prepMinutes).toBe(25);
     expect(order.courierId).not.toBeNull();
   });

@@ -154,14 +154,6 @@ export class OrderProgress implements OnModuleInit, OnApplicationShutdown {
               },
             }
           : null;
-      case 'DELIVERING':
-        return {
-          next: 'DELIVERED',
-          seconds: this.ridingSeconds(view),
-          apply: (target, _source, at) => {
-            target.deliver(at);
-          },
-        };
       default:
         return null;
     }
@@ -169,13 +161,6 @@ export class OrderProgress implements OnModuleInit, OnApplicationShutdown {
 
   private cookingSeconds(view: OrderView): number {
     const minutes = view.order.prepMinutes ?? view.restaurantPrepMinutes;
-    return Math.max(1, Math.round(minutes * this.minuteSeconds));
-  }
-
-  private ridingSeconds(view: OrderView): number {
-    const { order } = view;
-    const cooking = order.prepMinutes ?? view.restaurantPrepMinutes;
-    const minutes = Math.max(1, order.etaMinutes - cooking);
     return Math.max(1, Math.round(minutes * this.minuteSeconds));
   }
 }
