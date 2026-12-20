@@ -161,8 +161,35 @@ model User {
   orders        Order[]
   notifications Notification[]
   favorites     Favorite[]
+  loyalty       LoyaltyAccount?
 
   @@map("users")
+}
+
+model LoyaltyAccount {
+  userId          String         @id @map("user_id") @db.Uuid
+  points          Int            @default(0)
+  deliveredOrders Int            @default(0) @map("delivered_orders")
+  plusUntil       DateTime?      @map("plus_until") @db.Timestamptz(3)
+  updatedAt       DateTime       @map("updated_at") @db.Timestamptz(3)
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries         LoyaltyEntry[]
+
+  @@map("loyalty_accounts")
+}
+
+model LoyaltyEntry {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  orderId   String?        @map("order_id") @db.Uuid
+  points    Int
+  reason    String
+  createdAt DateTime       @map("created_at") @db.Timestamptz(3)
+  account   LoyaltyAccount @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  order     Order?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("loyalty_entries")
 }
 
 model Favorite {
@@ -203,6 +230,8 @@ model Order {
   lines           OrderLine[]
   history         OrderStatusEntry[]
   payments        Payment[]
+  adjustments     OrderAdjustment[]
+  loyaltyEntries  LoyaltyEntry[]
   notifications   Notification[]
 
   @@index([customerId, createdAt(sort: Desc)])
@@ -235,6 +264,18 @@ model OrderStatusEntry {
 
   @@index([orderId])
   @@map("order_status_history")
+}
+
+model OrderAdjustment {
+  id       String  @id @default(uuid()) @db.Uuid
+  orderId  String  @map("order_id") @db.Uuid
+  position Int     @db.SmallInt
+  label    String
+  amount   Decimal @db.Decimal(10, 2)
+  order    Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, position])
+  @@map("order_adjustments")
 }
 
 model Payment {
