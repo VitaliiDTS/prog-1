@@ -156,7 +156,7 @@ docker compose --profile osrm up -d osrm
 
 Then put `OSRM_URL=http://localhost:5000` in `.env` and restart the API. Without osmium you can run the same three steps on the whole Ukraine file, but it needs much more memory and time. The `osrm/` folder is not in the repository.
 
-Address search goes through the backend, never from the browser: `GET /api/places?q=...` asks Nominatim inside a Lviv bounding box, sends a proper `User-Agent` from `NOMINATIM_USER_AGENT`, keeps at least 1.1 seconds between calls and caches every answer for an hour, as the Nominatim usage policy asks.
+Address search goes through the backend, never from the browser: `GET /api/places?q=...` asks Nominatim inside a Lviv bounding box, sends a proper `User-Agent` from `NOMINATIM_USER_AGENT`, keeps at least 1.1 seconds between calls and caches every answer for an hour, as the Nominatim usage policy asks. It asks for English names, so the results read like the rest of the app, and drops the parts that stayed in Ukrainian.
 
 ### Catalog data
 
