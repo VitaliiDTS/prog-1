@@ -84,7 +84,12 @@ All routes start with `/api`.
 | POST | `/auth/register` | Creates a customer account. Body: `email`, `password` (8–128 characters), `name`, optional `phone`. Returns a session |
 | POST | `/auth/login` | Body: `email`, `password`. Returns a session |
 | GET | `/auth/me` | The signed-in user |
+| PATCH | `/auth/me` | Changes the signed-in user's name and phone |
 | GET | `/users` | All users, admins only |
+| GET | `/favorites` | The signed-in customer's favourite restaurants, newest first. Query: `lat`, `lng` |
+| GET | `/favorites/ids` | The same list as plain restaurant ids, for the hearts in the catalog |
+| PUT | `/restaurants/:id/favorite` | Adds a favourite. Adding it twice changes nothing |
+| DELETE | `/restaurants/:id/favorite` | Removes a favourite |
 | GET | `/places` | Address search in Lviv through Nominatim. Query: `q`. Public |
 | POST | `/orders/quote` | Price and time for standard, express and pickup. Body: `restaurantId`, `items` (`componentId`, `quantity`, optional `note` for the kitchen), optional `address` (`text`, `lat`, `lng`). Public |
 | POST | `/orders` | Places an order. Body: the quote body plus `deliveryType`, `paymentMethod` and an optional `comment`. Delivery needs an address, pickup takes none |
