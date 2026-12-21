@@ -134,7 +134,7 @@ Card payments go through a mock bank: the order waits in `PENDING_PAYMENT`, the 
 
 ### The admin side
 
-Everything under `/admin` is behind `@Roles('admin')`, checked by the same guard as the rest of the API, so the role is never taken from the browser. The board lists the newest orders and moves one on through the very same state classes the demo progression uses — a step the order cannot take gives 409. The catalog side opens or closes a restaurant, sets its hours and puts a dish on or off the menu. `GET /users` was already admin-only.
+Everything under `/admin` is behind `@Roles('admin')`, checked by the same guard as the rest of the API, so the role is never taken from the browser. The board lists the newest orders and moves one on through the very same state classes the demo progression uses — a step the order cannot take gives 409. The catalog side opens or closes a restaurant, sets its hours and puts a dish on or off the menu. A restaurant answer carries both `acceptingOrders` (the switch the admin flips) and `isOpen` (that switch together with the hours right now). `GET /users` was already admin-only.
 
 ### Reviews
 

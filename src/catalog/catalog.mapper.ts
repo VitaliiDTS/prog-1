@@ -28,6 +28,7 @@ export function toRestaurantSummary(
     minOrder: restaurant.minOrder.toString(),
     avgPrepMinutes: restaurant.avgPrepMinutes,
     isOpen: restaurant.isOpenAt(minuteOfDay),
+    acceptingOrders: restaurant.acceptingOrders,
     opensAt: formatTime(restaurant.hours.opensAt),
     closesAt: formatTime(restaurant.hours.closesAt),
     location: { lat: restaurant.location.lat, lng: restaurant.location.lng },
