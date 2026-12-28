@@ -27,7 +27,7 @@ export class ComboMeal extends MenuComponent {
     if (!Number.isInteger(quantity) || quantity <= 0) {
       throw new RangeError(`Quantity must be a positive integer: ${quantity}`);
     }
-    if (component === this || component.contains(this)) {
+    if (!this.canContain(component)) {
       throw new RangeError(`${this.name} cannot contain itself`);
     }
     const index = this.parts.findIndex((part) => part.component === component);
@@ -38,6 +38,10 @@ export class ComboMeal extends MenuComponent {
       this.parts[index] = Object.freeze({ component, quantity: total });
     }
     return this;
+  }
+
+  canContain(component: MenuComponent): boolean {
+    return component !== this && !component.contains(this);
   }
 
   contents(): readonly ComboPart[] {
