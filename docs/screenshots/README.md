@@ -5,7 +5,7 @@ Taken from the running app at 1280 px against the seeded local database, except 
 | File | What it shows |
 | --- | --- |
 | `01-home.jpg` | The home page for a signed-in customer: the address, the open count, cuisines and collections |
-| `02-catalog.jpg` | The restaurant list with the sort and price filters, ratings and favourites |
+| `02-catalog.jpg` | The restaurant list with photos, the sort and price filters, ratings and favourites |
 | `03-restaurant.jpg` | A restaurant page: delivery, fee, minimum order, rating and hours |
 | `04-combos-and-reviews.jpg` | Combo meals (Composite: a set made of sets) and the reviews section |
 | `05-dish.jpg` | The dish dialog with the quantity and the note for the kitchen |
@@ -31,5 +31,6 @@ Taken from the running app at 1280 px against the seeded local database, except 
 | `25-checks.jpg` | The result lines of a full run of the checks on 28 December 2026 |
 | `26-monobank.jpg` | The payment page of monobank in test mode |
 | `27-unpaid-order.jpg` | An order that waits for its payment |
-| `28-admin-restaurant-details.jpg` | The form of a restaurant: address, cuisines, price level |
+| `28-admin-restaurant-details.jpg` | The form of a restaurant: photo, address, cuisines |
 | `29-admin-combo.jpg` | A combo meal built from dishes, with the price it gets (Composite) |
+| `30-admin-photos.jpg` | Choosing a photo for a restaurant |
