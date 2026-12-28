@@ -52,10 +52,6 @@ export const placeOrderSchema = z
     },
   );
 
-export const confirmPaymentSchema = z.object({
-  approved: z.boolean(),
-});
-
 export const cancelOrderSchema = z.object({
   reason: z.string().trim().max(200).optional(),
 });
@@ -64,7 +60,6 @@ export const orderIdSchema = z.uuid();
 
 export type QuoteBody = z.infer<typeof quoteSchema>;
 export type PlaceOrderBody = z.infer<typeof placeOrderSchema>;
-export type ConfirmPaymentBody = z.infer<typeof confirmPaymentSchema>;
 export type CancelOrderBody = z.infer<typeof cancelOrderSchema>;
 
 export const moveOrderSchema = z.object({

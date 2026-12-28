@@ -13,11 +13,7 @@ import { PriceBreakdown } from './domain/price-breakdown.js';
 import { OrderEvents, ORDER_STATUS_CHANGED } from './order-events.js';
 import type { OrderStatusChanged } from './order-events.js';
 import { OrderProgress } from './order-progress.js';
-import {
-  OrderRepository,
-  type OrderView,
-  type PaymentRecord,
-} from './order.repository.js';
+import { OrderRepository, type OrderView } from './order.repository.js';
 
 class FakeOrders extends OrderRepository {
   readonly views = new Map<string, OrderView>();
@@ -28,7 +24,7 @@ class FakeOrders extends OrderRepository {
     return `generated-${this.ids}`;
   }
 
-  create(order: Order, _payment: PaymentRecord | null): Promise<void> {
+  create(order: Order): Promise<void> {
     this.views.set(order.id, {
       order,
       restaurantName: 'Puzata Khata',
@@ -38,12 +34,12 @@ class FakeOrders extends OrderRepository {
     return Promise.resolve();
   }
 
-  updateStatus(order: Order, _payment: PaymentRecord | null): Promise<void> {
+  updateStatus(order: Order): Promise<boolean> {
     const view = this.views.get(order.id);
     if (view !== undefined) {
       view.history = [...order.history];
     }
-    return Promise.resolve();
+    return Promise.resolve(view !== undefined);
   }
 
   findById(id: string): Promise<Order | null> {
@@ -70,8 +66,12 @@ class FakeOrders extends OrderRepository {
     return Promise.resolve([...this.views.values()].slice(0, limit));
   }
 
-  markRefunded(_orderId: string): Promise<void> {
-    return Promise.resolve();
+  listAwaitingPayment(): Promise<string[]> {
+    return Promise.resolve([]);
+  }
+
+  listOwingMoney(): Promise<string[]> {
+    return Promise.resolve([]);
   }
 }
 
@@ -118,7 +118,7 @@ describe('OrderProgress', () => {
 
   const build = async (order: Order, enabled = true) => {
     const orders = new FakeOrders();
-    await orders.create(order, null);
+    await orders.create(order);
     const events = new DomainEvents();
     const seen: OrderStatus[] = [];
     events.on<OrderStatusChanged>(ORDER_STATUS_CHANGED, (event) => {

@@ -1,17 +1,9 @@
-import type { Money } from '../common/money.js';
 import type { Order } from './domain/order.js';
 import type { OrderStatus } from './domain/order-status.js';
 
 export interface StatusEntry {
   status: OrderStatus;
   at: Date;
-}
-
-export interface PaymentRecord {
-  provider: string;
-  providerRef: string;
-  amount: Money;
-  status: 'CHARGED' | 'REFUNDED' | 'CASH';
 }
 
 export interface OrderView {
@@ -24,12 +16,9 @@ export interface OrderView {
 export abstract class OrderRepository {
   abstract nextId(): string;
 
-  abstract create(order: Order, payment: PaymentRecord | null): Promise<void>;
+  abstract create(order: Order): Promise<void>;
 
-  abstract updateStatus(
-    order: Order,
-    payment: PaymentRecord | null,
-  ): Promise<void>;
+  abstract updateStatus(order: Order, previous: OrderStatus): Promise<boolean>;
 
   abstract findById(id: string): Promise<Order | null>;
 
@@ -41,5 +30,7 @@ export abstract class OrderRepository {
 
   abstract listRecent(limit: number): Promise<OrderView[]>;
 
-  abstract markRefunded(orderId: string): Promise<void>;
+  abstract listAwaitingPayment(): Promise<string[]>;
+
+  abstract listOwingMoney(): Promise<string[]>;
 }

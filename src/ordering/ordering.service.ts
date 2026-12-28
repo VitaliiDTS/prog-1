@@ -5,9 +5,9 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../common/auth.js';
 import { Clock } from '../common/clock.js';
-import { LoyaltyService } from '../loyalty/loyalty.service.js';
 import type { Order } from './domain/order.js';
 import type { OrderStatus } from './domain/order-status.js';
+import { IllegalOrderTransitionError } from './domain/ordering-errors.js';
 import { OrderEvents } from './order-events.js';
 import { OrderRepository, type OrderView } from './order.repository.js';
 import { PaymentStrategies } from './payment-strategies.js';
@@ -18,7 +18,6 @@ export class OrderingService {
     private readonly orders: OrderRepository,
     private readonly payments: PaymentStrategies,
     private readonly publisher: OrderEvents,
-    private readonly loyalty: LoyaltyService,
     private readonly clock: Clock,
   ) {}
 
@@ -66,9 +65,7 @@ export class OrderingService {
       default:
         order.reject(reason ?? 'The restaurant cannot take this order', at);
     }
-    await this.orders.updateStatus(order, null);
-    await this.publisher.statusChanged(order, view.restaurantName, previous);
-    return { ...view, order, history: await this.historyOf(id) };
+    return this.save(view, previous);
   }
 
   async view(id: string, user: AuthUser): Promise<OrderView> {
@@ -80,30 +77,51 @@ export class OrderingService {
     return view;
   }
 
-  async confirmPayment(
-    id: string,
-    user: AuthUser,
-    approved: boolean,
-  ): Promise<OrderView> {
-    const view = await this.view(id, user);
-    const { order } = view;
-    const previous = order.status;
-    const outcome = await this.payments
+  async openPayment(id: string, user: AuthUser): Promise<string | null> {
+    await this.view(id, user);
+    await this.settlePayment(id);
+    const { order, restaurantName } = await this.view(id, user);
+    if (order.status !== 'PENDING_PAYMENT') {
+      return null;
+    }
+    return this.payments
       .forMethod(order.paymentMethod)
-      .pay(order, approved, this.clock.now());
-    await this.orders.updateStatus(
-      order,
-      outcome.success && order.paymentRef !== null
-        ? {
-            provider: 'mock-bank',
-            providerRef: order.paymentRef,
-            amount: order.price.total(),
-            status: 'CHARGED',
-          }
-        : null,
-    );
-    await this.publisher.statusChanged(order, view.restaurantName, previous);
-    return { ...view, order, history: await this.historyOf(id) };
+      .open(order, restaurantName);
+  }
+
+  async checkPayment(id: string, user: AuthUser): Promise<OrderView> {
+    await this.view(id, user);
+    await this.settlePayment(id);
+    return this.view(id, user);
+  }
+
+  async settlePayment(id: string): Promise<boolean> {
+    const view = await this.orders.findView(id);
+    if (view === null || !isAwaitingPayment(view.order)) {
+      return true;
+    }
+    const { order } = view;
+    await this.payments
+      .forMethod(order.paymentMethod)
+      .settle(order, this.clock.now());
+    if (isAwaitingPayment(order)) {
+      return false;
+    }
+    if (await this.orders.updateStatus(order, 'PENDING_PAYMENT')) {
+      await this.publisher.statusChanged(
+        order,
+        view.restaurantName,
+        'PENDING_PAYMENT',
+      );
+    }
+    return true;
+  }
+
+  async returnMoney(id: string): Promise<void> {
+    const order = await this.orders.findById(id);
+    if (order !== null) {
+      await this.payments.forMethod(order.paymentMethod).refund(order);
+    }
   }
 
   async cancel(
@@ -112,15 +130,23 @@ export class OrderingService {
     reason: string | null,
   ): Promise<OrderView> {
     const view = await this.view(id, user);
+    const previous = view.order.status;
+    view.order.cancel(user.role, reason, this.clock.now());
+    return this.save(view, previous);
+  }
+
+  private async save(
+    view: OrderView,
+    previous: OrderStatus,
+  ): Promise<OrderView> {
     const { order } = view;
-    const previous = order.status;
-    order.cancel(user.role, reason, this.clock.now());
-    await this.payments.forMethod(order.paymentMethod).refund(order);
-    await this.orders.markRefunded(order.id);
-    await this.loyalty.refund(order.customerId, order.id);
-    await this.orders.updateStatus(order, null);
+    if (!(await this.orders.updateStatus(order, previous))) {
+      throw new IllegalOrderTransitionError(
+        'This order has just moved on. Refresh the page and try again',
+      );
+    }
     await this.publisher.statusChanged(order, view.restaurantName, previous);
-    return { ...view, order, history: await this.historyOf(id) };
+    return { ...view, order, history: await this.historyOf(order.id) };
   }
 
   private async historyOf(id: string): Promise<OrderView['history']> {
@@ -133,4 +159,8 @@ export class OrderingService {
       throw new ForbiddenException('This order belongs to someone else');
     }
   }
+}
+
+function isAwaitingPayment(order: Order): boolean {
+  return order.status === 'PENDING_PAYMENT';
 }

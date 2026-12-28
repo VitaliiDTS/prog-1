@@ -110,8 +110,9 @@ export class OrderProgress implements OnModuleInit, OnApplicationShutdown {
       this.logger.warn(`Order ${orderId} could not move on: ${String(error)}`);
       return;
     }
-    await this.orders.updateStatus(order, null);
-    await this.publisher.statusChanged(order, view.restaurantName, previous);
+    if (await this.orders.updateStatus(order, previous)) {
+      await this.publisher.statusChanged(order, view.restaurantName, previous);
+    }
   }
 
   private stepFor(view: OrderView): Step | null {

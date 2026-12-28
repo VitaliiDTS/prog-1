@@ -70,6 +70,10 @@ export interface OrderDto {
   history: OrderStatusEntryDto[];
 }
 
+export interface PaymentPageDto {
+  url: string | null;
+}
+
 export interface PlacedOrderDto {
   order: OrderDto;
   message: string;

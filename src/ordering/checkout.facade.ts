@@ -37,13 +37,10 @@ import {
   type PriceCalculator,
   type PricingContext,
 } from './domain/price-calculator.js';
-import type {
-  Adjustment,
-  PriceBreakdown,
-} from './domain/price-breakdown.js';
+import type { Adjustment, PriceBreakdown } from './domain/price-breakdown.js';
 import { OrderEvents } from './order-events.js';
-import { OrderRepository, type PaymentRecord } from './order.repository.js';
-import { PaymentOutcome, PaymentStrategies } from './payment-strategies.js';
+import { OrderRepository } from './order.repository.js';
+import { PaymentStrategies } from './payment-strategies.js';
 
 export interface CartItem {
   componentId: string;
@@ -96,7 +93,7 @@ export interface CartQuote {
 
 export interface PlacedOrder {
   order: Order;
-  outcome: PaymentOutcome;
+  nextStep: string;
 }
 
 @Injectable()
@@ -212,22 +209,12 @@ export class CheckoutFacade {
     }
     const built = order.build();
 
-    if (request.paymentMethod === 'CASH') {
-      const outcome = await this.payments
-        .forMethod('CASH')
-        .pay(built, true, this.clock.now());
-      await this.orders.create(built, cashPayment(built));
-      await this.loyalty.spend(customerId, built.id, pointsUsed);
-      await this.publisher.statusChanged(built, restaurant.name, null);
-      return { order: built, outcome };
-    }
-    await this.orders.create(built, null);
+    const payment = this.payments.forMethod(request.paymentMethod);
+    await payment.settle(built, this.clock.now());
+    await this.orders.create(built);
     await this.loyalty.spend(customerId, built.id, pointsUsed);
     await this.publisher.statusChanged(built, restaurant.name, null);
-    return {
-      order: built,
-      outcome: new PaymentOutcome(true, 'Confirm the payment in the test bank'),
-    };
+    return { order: built, nextStep: payment.nextStep };
   }
 
   private async restaurant(id: string): Promise<RestaurantForOrdering> {
@@ -372,13 +359,4 @@ function toAddress(input: AddressInput | undefined): DeliveryAddress | null {
   return input === undefined
     ? null
     : new DeliveryAddress(input.text, new GeoPoint(input.lat, input.lng));
-}
-
-function cashPayment(order: Order): PaymentRecord {
-  return {
-    provider: 'cash',
-    providerRef: `CASH-${order.id}`,
-    amount: order.price.total(),
-    status: 'CASH',
-  };
 }

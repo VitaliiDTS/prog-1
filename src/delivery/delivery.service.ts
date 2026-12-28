@@ -192,12 +192,13 @@ export class DeliveryService implements OnModuleInit, OnApplicationShutdown {
     }
     const { order } = view;
     order.deliver(this.clock.now());
-    await this.orders.updateStatus(order, null);
-    await this.publisher.statusChanged(
-      order,
-      view.restaurantName,
-      'DELIVERING',
-    );
+    if (await this.orders.updateStatus(order, 'DELIVERING')) {
+      await this.publisher.statusChanged(
+        order,
+        view.restaurantName,
+        'DELIVERING',
+      );
+    }
     this.runs.delete(orderId);
   }
 

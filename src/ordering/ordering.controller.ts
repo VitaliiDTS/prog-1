@@ -18,19 +18,22 @@ import {
 } from '../common/auth.js';
 import { CheckoutFacade } from './checkout.facade.js';
 import { OrderStream } from './order-stream.js';
-import type { CartQuoteDto, OrderDto, PlacedOrderDto } from './ordering.dto.js';
+import type {
+  CartQuoteDto,
+  OrderDto,
+  PaymentPageDto,
+  PlacedOrderDto,
+} from './ordering.dto.js';
 import { toCartQuote, toOrder } from './ordering.mapper.js';
 import { OrderingService } from './ordering.service.js';
 import {
   cancelOrderSchema,
-  confirmPaymentSchema,
   orderIdSchema,
   placeOrderSchema,
   quoteSchema,
 } from './ordering.schemas.js';
 import type {
   CancelOrderBody,
-  ConfirmPaymentBody,
   PlaceOrderBody,
   QuoteBody,
 } from './ordering.schemas.js';
@@ -62,8 +65,8 @@ export class OrderingController {
     const view = await this.ordering.view(placed.order.id, user);
     return {
       order: toOrder(view, user.role),
-      message: placed.outcome.message,
-      paid: placed.outcome.success && placed.order.status !== 'PENDING_PAYMENT',
+      message: placed.nextStep,
+      paid: placed.order.status !== 'PENDING_PAYMENT',
     };
   }
 
@@ -95,10 +98,17 @@ export class OrderingController {
   async pay(
     @CurrentUser() user: AuthUser,
     @Param('id', { schema: orderIdSchema }) id: string,
-    @Body({ schema: confirmPaymentSchema }) body: ConfirmPaymentBody,
+  ): Promise<PaymentPageDto> {
+    return { url: await this.ordering.openPayment(id, user) };
+  }
+
+  @Post('orders/:id/payment/check')
+  @HttpCode(HttpStatus.OK)
+  async checkPayment(
+    @CurrentUser() user: AuthUser,
+    @Param('id', { schema: orderIdSchema }) id: string,
   ): Promise<OrderDto> {
-    const view = await this.ordering.confirmPayment(id, user, body.approved);
-    return toOrder(view, user.role);
+    return toOrder(await this.ordering.checkPayment(id, user), user.role);
   }
 
   @Post('orders/:id/cancel')

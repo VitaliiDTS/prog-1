@@ -1,31 +1,38 @@
 import { GeoPoint } from '../common/geo-point.js';
 import { Money } from '../common/money.js';
-import { PaymentGateway, PaymentResult } from '../payment/payment.gateway.js';
+import type { Payment, PaymentSubject } from '../payment/payment.repository.js';
+import type {
+  PaymentOrder,
+  PaymentService,
+  Settlement,
+} from '../payment/payment.service.js';
 import { DeliveryAddress } from './domain/delivery-address.js';
 import { Order } from './domain/order.js';
 import { OrderLine } from './domain/order-line.js';
 import { PriceBreakdown } from './domain/price-breakdown.js';
 import { PaymentStrategies } from './payment-strategies.js';
 
-class FakeGateway extends PaymentGateway {
-  readonly provider = 'fake-bank';
-  readonly refunded: string[] = [];
+class FakePayments {
+  payment: Partial<Payment> | null = null;
+  overdue = false;
+  readonly opened: PaymentOrder[] = [];
+  readonly givenBack: PaymentSubject[] = [];
 
-  charge(
-    orderId: string,
-    amount: Money,
-    approve: boolean,
-  ): Promise<PaymentResult> {
-    return Promise.resolve(
-      approve
-        ? PaymentResult.approved(`TXN-${orderId}`)
-        : PaymentResult.declined('Not enough money on the card'),
-    );
+  async open(order: PaymentOrder): Promise<string> {
+    this.opened.push(order);
+    return 'https://bank.test/1';
   }
 
-  refund(paymentRef: string): Promise<void> {
-    this.refunded.push(paymentRef);
-    return Promise.resolve();
+  async settle(): Promise<Settlement> {
+    return { payment: this.payment as Payment | null, changed: false };
+  }
+
+  async giveBack(subject: PaymentSubject): Promise<void> {
+    this.givenBack.push(subject);
+  }
+
+  isOverdue(): boolean {
+    return this.overdue;
   }
 }
 
@@ -54,51 +61,91 @@ describe('PaymentStrategies', () => {
       .createdAt(at)
       .build();
 
-  it('places a card order the bank approved', async () => {
-    const gateway = new FakeGateway();
-    const card = order('CARD_ONLINE');
+  let payments: FakePayments;
+  let strategies: PaymentStrategies;
 
-    const outcome = await new PaymentStrategies(gateway)
-      .forMethod('CARD_ONLINE')
-      .pay(card, true, at);
-
-    expect(outcome.success).toBe(true);
-    expect(card.status).toBe('PLACED');
-    expect(card.paymentRef).toBe('TXN-order-1');
+  beforeEach(() => {
+    payments = new FakePayments();
+    strategies = new PaymentStrategies(payments as unknown as PaymentService);
   });
 
-  it('cancels a card order the bank declined', async () => {
+  it('sends a card order to the bank with its price', async () => {
+    const url = await strategies
+      .forMethod('CARD_ONLINE')
+      .open(order('CARD_ONLINE'), 'Puzata Khata');
+
+    expect(url).toBe('https://bank.test/1');
+    expect(payments.opened).toEqual([
+      {
+        customerId: 'customer-1',
+        orderId: 'order-1',
+        purpose: 'Order order-1 at Puzata Khata',
+        amount: Money.parse('301.50'),
+      },
+    ]);
+  });
+
+  it('keeps a card order waiting until the bank answers', async () => {
+    const card = order('CARD_ONLINE');
+    payments.payment = { status: 'PENDING' };
+
+    await strategies.forMethod('CARD_ONLINE').settle(card, at);
+
+    expect(card.status).toBe('PENDING_PAYMENT');
+  });
+
+  it('places a card order the bank charged', async () => {
+    const card = order('CARD_ONLINE');
+    payments.payment = { status: 'CHARGED', providerRef: 'inv-1' };
+
+    await strategies.forMethod('CARD_ONLINE').settle(card, at);
+
+    expect(card.status).toBe('PLACED');
+    expect(card.paymentRef).toBe('inv-1');
+  });
+
+  it('cancels a card order the bank closed', async () => {
+    const card = order('CARD_ONLINE');
+    payments.payment = {
+      status: 'FAILED',
+      failReason: 'Not enough money on the card',
+    };
+
+    await strategies.forMethod('CARD_ONLINE').settle(card, at);
+
+    expect(card.status).toBe('CANCELLED');
+    expect(card.closeReason).toBe('Not enough money on the card');
+  });
+
+  it('cancels a card order nobody came to pay for', async () => {
     const card = order('CARD_ONLINE');
 
-    const outcome = await new PaymentStrategies(new FakeGateway())
-      .forMethod('CARD_ONLINE')
-      .pay(card, false, at);
+    await strategies.forMethod('CARD_ONLINE').settle(card, at);
+    expect(card.status).toBe('PENDING_PAYMENT');
 
-    expect(outcome.success).toBe(false);
-    expect(outcome.message).toBe('Not enough money on the card');
-    expect(card.status).toBe('CANCELLED');
+    payments.overdue = true;
+    await strategies.forMethod('CARD_ONLINE').settle(card, at);
+    expect(card.closeReason).toBe('The payment was not made in time');
+  });
+
+  it('gives the money of a card order back', async () => {
+    await strategies.forMethod('CARD_ONLINE').refund(order('CARD_ONLINE'));
+
+    expect(payments.givenBack).toEqual([
+      { customerId: 'customer-1', orderId: 'order-1' },
+    ]);
   });
 
   it('places a cash order without touching the bank', async () => {
-    const gateway = new FakeGateway();
     const cash = order('CASH');
-    const strategies = new PaymentStrategies(gateway);
+    const strategy = strategies.forMethod('CASH');
 
-    await strategies.forMethod('CASH').pay(cash, true, at);
-    await strategies.forMethod('CASH').refund(cash);
+    await strategy.settle(cash, at);
+    await strategy.refund(cash);
 
     expect(cash.status).toBe('PLACED');
-    expect(gateway.refunded).toEqual([]);
-  });
-
-  it('returns the money of a paid card order', async () => {
-    const gateway = new FakeGateway();
-    const card = order('CARD_ONLINE');
-    const strategies = new PaymentStrategies(gateway);
-
-    await strategies.forMethod('CARD_ONLINE').pay(card, true, at);
-    await strategies.forMethod('CARD_ONLINE').refund(card);
-
-    expect(gateway.refunded).toEqual(['TXN-order-1']);
+    expect(await strategy.open(cash, 'Puzata Khata')).toBeNull();
+    expect(payments.opened).toEqual([]);
+    expect(payments.givenBack).toEqual([]);
   });
 });

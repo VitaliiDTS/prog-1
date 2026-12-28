@@ -6,14 +6,14 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { DeliveryAddress } from '../domain/delivery-address.js';
 import { Order } from '../domain/order.js';
-import { ORDER_STATUSES, isTerminal } from '../domain/order-status.js';
+import {
+  isTerminal,
+  ORDER_STATUSES,
+  type OrderStatus,
+} from '../domain/order-status.js';
 import { OrderLine } from '../domain/order-line.js';
 import { Adjustment, PriceBreakdown } from '../domain/price-breakdown.js';
-import {
-  OrderRepository,
-  type OrderView,
-  type PaymentRecord,
-} from '../order.repository.js';
+import { OrderRepository, type OrderView } from '../order.repository.js';
 
 const withDetails = {
   lines: { orderBy: { position: 'asc' } },
@@ -35,7 +35,7 @@ export class PrismaOrderRepository extends OrderRepository {
     return randomUUID();
   }
 
-  async create(order: Order, payment: PaymentRecord | null): Promise<void> {
+  async create(order: Order): Promise<void> {
     await this.prisma.order.create({
       data: {
         id: order.id,
@@ -76,27 +76,34 @@ export class PrismaOrderRepository extends OrderRepository {
           })),
         },
         history: { create: order.history.map((entry) => ({ ...entry })) },
-        payments: payment === null ? undefined : { create: [toRow(payment)] },
+        payments:
+          order.paymentMethod === 'CASH'
+            ? { create: [cashPayment(order)] }
+            : undefined,
       },
     });
   }
 
-  async updateStatus(
-    order: Order,
-    payment: PaymentRecord | null,
-  ): Promise<void> {
-    const latest = order.history.at(-1);
-    await this.prisma.order.update({
-      where: { id: order.id },
-      data: {
-        status: order.status,
-        statusChangedAt: order.statusChangedAt,
-        prepMinutes: order.prepMinutes,
-        courierId: order.courierId,
-        closeReason: order.closeReason,
-        history: latest === undefined ? undefined : { create: [{ ...latest }] },
-        payments: payment === null ? undefined : { create: [toRow(payment)] },
-      },
+  async updateStatus(order: Order, previous: OrderStatus): Promise<boolean> {
+    return this.prisma.$transaction(async (transaction) => {
+      const { count } = await transaction.order.updateMany({
+        where: { id: order.id, status: previous },
+        data: {
+          status: order.status,
+          statusChangedAt: order.statusChangedAt,
+          prepMinutes: order.prepMinutes,
+          courierId: order.courierId,
+          closeReason: order.closeReason,
+        },
+      });
+      const latest = order.history.at(-1);
+      if (count === 0 || latest === undefined) {
+        return false;
+      }
+      await transaction.orderStatusEntry.create({
+        data: { orderId: order.id, ...latest },
+      });
+      return true;
     });
   }
 
@@ -142,20 +149,37 @@ export class PrismaOrderRepository extends OrderRepository {
     return rows.map(toView);
   }
 
-  async markRefunded(orderId: string): Promise<void> {
-    await this.prisma.payment.updateMany({
-      where: { orderId, status: 'CHARGED' },
-      data: { status: 'REFUNDED' },
+  async listAwaitingPayment(): Promise<string[]> {
+    const rows = await this.prisma.order.findMany({
+      where: { status: 'PENDING_PAYMENT' },
+      select: { id: true },
     });
+    return rows.map((row) => row.id);
+  }
+
+  async listOwingMoney(): Promise<string[]> {
+    const rows = await this.prisma.order.findMany({
+      where: {
+        status: { in: ['CANCELLED', 'REJECTED'] },
+        payments: { some: { status: { in: ['PENDING', 'CHARGED'] } } },
+      },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
   }
 }
 
-function toRow(payment: PaymentRecord): Prisma.PaymentCreateWithoutOrderInput {
+function cashPayment(
+  order: Order,
+): Prisma.PaymentUncheckedCreateWithoutOrderInput {
   return {
-    provider: payment.provider,
-    providerRef: payment.providerRef,
-    amount: payment.amount.toString(),
-    status: payment.status,
+    customerId: order.customerId,
+    purpose: `Order ${order.id.slice(0, 8)}`,
+    provider: 'cash',
+    providerRef: `CASH-${order.id}`,
+    amount: order.price.total().toString(),
+    status: 'CASH',
+    createdAt: order.createdAt,
   };
 }
 
@@ -172,7 +196,9 @@ function toView(row: OrderRow): OrderView {
 }
 
 function toOrder(row: OrderRow): Order {
-  const card = row.payments.find((payment) => payment.provider === 'mock-bank');
+  const card = row.payments.find(
+    ({ status }) => status === 'CHARGED' || status === 'REFUNDED',
+  );
   return Order.restore({
     id: row.id,
     customerId: row.customerId,

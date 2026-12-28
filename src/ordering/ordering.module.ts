@@ -10,6 +10,7 @@ import { CheckoutFacade } from './checkout.facade.js';
 import { OrderValidator } from './domain/order-validator.js';
 import { PrismaOrderRepository } from './infrastructure/prisma-order.repository.js';
 import { OrderEvents } from './order-events.js';
+import { OrderPayments } from './order-payments.js';
 import { OrderProgress } from './order-progress.js';
 import { OrderRewards } from './order-rewards.js';
 import { OrderStream } from './order-stream.js';
@@ -34,6 +35,7 @@ import { PaymentStrategies } from './payment-strategies.js';
     OrderingService,
     OrderEvents,
     OrderStream,
+    OrderPayments,
     OrderProgress,
     OrderRewards,
     PaymentStrategies,

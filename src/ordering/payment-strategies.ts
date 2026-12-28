@@ -1,61 +1,71 @@
 import { Injectable } from '@nestjs/common';
-import { PaymentGateway } from '../payment/payment.gateway.js';
+import {
+  NOT_PAID_IN_TIME,
+  PaymentService,
+} from '../payment/payment.service.js';
 import type { Order } from './domain/order.js';
 import type { PaymentMethod } from './domain/payment-method.js';
 
-export class PaymentOutcome {
-  constructor(
-    readonly success: boolean,
-    readonly message: string,
-  ) {}
-}
-
 export interface PaymentStrategy {
   readonly method: PaymentMethod;
+  readonly nextStep: string;
 
-  pay(order: Order, approve: boolean, at: Date): Promise<PaymentOutcome>;
+  open(order: Order, restaurantName: string): Promise<string | null>;
+
+  settle(order: Order, at: Date): Promise<void>;
 
   refund(order: Order): Promise<void>;
 }
 
 export class CardOnlinePayment implements PaymentStrategy {
   readonly method = 'CARD_ONLINE';
+  readonly nextStep = 'Pay for the order on the page of the bank';
 
-  constructor(private readonly gateway: PaymentGateway) {}
+  constructor(private readonly payments: PaymentService) {}
 
-  async pay(order: Order, approve: boolean, at: Date): Promise<PaymentOutcome> {
-    const result = await this.gateway.charge(
-      order.id,
-      order.price.total(),
-      approve,
-    );
-    if (result.approved && result.paymentRef !== null) {
-      order.confirmPayment(result.paymentRef, at);
-      return new PaymentOutcome(true, 'The bank approved the payment');
-    }
-    const reason = result.declineReason ?? 'The bank declined the payment';
-    order.failPayment(reason, at);
-    return new PaymentOutcome(false, reason);
+  open(order: Order, restaurantName: string): Promise<string> {
+    return this.payments.open({
+      ...subjectOf(order),
+      purpose: `Order ${order.id.slice(0, 8)} at ${restaurantName}`,
+      amount: order.price.total(),
+    });
   }
 
-  async refund(order: Order): Promise<void> {
-    if (order.paymentRef !== null) {
-      await this.gateway.refund(order.paymentRef, order.price.total());
+  async settle(order: Order, at: Date): Promise<void> {
+    const { payment } = await this.payments.settle(subjectOf(order));
+    if (payment === null) {
+      if (this.payments.isOverdue(order.createdAt)) {
+        order.failPayment(NOT_PAID_IN_TIME, at);
+      }
+      return;
     }
+    if (payment.status === 'CHARGED') {
+      order.confirmPayment(payment.providerRef, at);
+    }
+    if (payment.status === 'FAILED') {
+      order.failPayment(payment.failReason ?? 'The bank declined it', at);
+    }
+  }
+
+  refund(order: Order): Promise<void> {
+    return this.payments.giveBack(subjectOf(order));
   }
 }
 
 export class CashOnDelivery implements PaymentStrategy {
   readonly method = 'CASH';
+  readonly nextStep = 'Pay the courier when the order arrives';
 
-  pay(order: Order, _approve: boolean, at: Date): Promise<PaymentOutcome> {
-    order.confirmCash(at);
-    return Promise.resolve(
-      new PaymentOutcome(true, 'Pay the courier when the order arrives'),
-    );
+  open(): Promise<null> {
+    return Promise.resolve(null);
   }
 
-  refund(_order: Order): Promise<void> {
+  settle(order: Order, at: Date): Promise<void> {
+    order.confirmCash(at);
+    return Promise.resolve();
+  }
+
+  refund(): Promise<void> {
     return Promise.resolve();
   }
 }
@@ -64,9 +74,9 @@ export class CashOnDelivery implements PaymentStrategy {
 export class PaymentStrategies {
   private readonly byMethod: Readonly<Record<PaymentMethod, PaymentStrategy>>;
 
-  constructor(gateway: PaymentGateway) {
+  constructor(payments: PaymentService) {
     this.byMethod = {
-      CARD_ONLINE: new CardOnlinePayment(gateway),
+      CARD_ONLINE: new CardOnlinePayment(payments),
       CASH: new CashOnDelivery(),
     };
   }
@@ -74,4 +84,8 @@ export class PaymentStrategies {
   forMethod(method: PaymentMethod): PaymentStrategy {
     return this.byMethod[method];
   }
+}
+
+function subjectOf(order: Order): { customerId: string; orderId: string } {
+  return { customerId: order.customerId, orderId: order.id };
 }

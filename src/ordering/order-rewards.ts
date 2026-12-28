@@ -18,23 +18,26 @@ export class OrderRewards implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.events.on<OrderStatusChanged>(
-      ORDER_STATUS_CHANGED,
-      async (event) => {
-        if (event.status !== 'DELIVERED') {
-          return;
-        }
-        const order = await this.orders.findById(event.orderId);
-        if (order === null) {
-          return;
-        }
-        await this.loyalty.award(
-          order.customerId,
-          order.id,
-          order.price.foodSubtotal,
-        );
-        this.logger.log(`Points awarded for order ${order.id}`);
-      },
+    this.events.on<OrderStatusChanged>(ORDER_STATUS_CHANGED, async (event) => {
+      if (event.status === 'DELIVERED') {
+        await this.award(event.orderId);
+      }
+      if (event.status === 'CANCELLED' || event.status === 'REJECTED') {
+        await this.loyalty.refund(event.customerId, event.orderId);
+      }
+    });
+  }
+
+  private async award(orderId: string): Promise<void> {
+    const order = await this.orders.findById(orderId);
+    if (order === null) {
+      return;
+    }
+    await this.loyalty.award(
+      order.customerId,
+      order.id,
+      order.price.foodSubtotal,
     );
+    this.logger.log(`Points awarded for order ${order.id}`);
   }
 }
