@@ -14,22 +14,15 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString }),
 });
 
-async function clearCatalog(): Promise<void> {
-  await prisma.$transaction([
-    prisma.comboComponent.deleteMany(),
-    prisma.menuComponent.deleteMany(),
-    prisma.menuSection.deleteMany(),
-    prisma.restaurantCuisine.deleteMany(),
-    prisma.restaurant.deleteMany(),
-    prisma.cuisine.deleteMany(),
-  ]);
-}
-
 async function seedCuisines(): Promise<Map<string, string>> {
   const ids = new Map<string, string>();
   for (const cuisine of cuisines) {
-    const created = await prisma.cuisine.create({ data: cuisine });
-    ids.set(cuisine.slug, created.id);
+    const saved = await prisma.cuisine.upsert({
+      where: { slug: cuisine.slug },
+      update: {},
+      create: cuisine,
+    });
+    ids.set(cuisine.slug, saved.id);
   }
   return ids;
 }
@@ -42,7 +35,7 @@ function lookup(ids: Map<string, string>, key: string): string {
   return id;
 }
 
-async function seedRestaurant(
+async function addRestaurant(
   db: Prisma.TransactionClient,
   seed: RestaurantSeed,
   cuisineIds: Map<string, string>,
@@ -60,6 +53,7 @@ async function seedRestaurant(
       avgPrepMinutes: seed.avgPrepMinutes,
       opensMinute: parseTime(seed.opensAt),
       closesMinute: parseTime(seed.closesAt),
+      photo: seed.photo,
       cuisines: {
         create: seed.cuisines.map((slug) => ({
           cuisineId: lookup(cuisineIds, slug),
@@ -88,6 +82,7 @@ async function seedRestaurant(
           description: item.description ?? '',
           price: item.price,
           weightGrams: item.weightGrams,
+          photo: item.photo,
           position,
         },
       });
@@ -106,6 +101,7 @@ async function seedRestaurant(
           name: combo.name,
           description: combo.description ?? '',
           discountPercent: combo.discountPercent,
+          photo: combo.photo,
           position: firstComboPosition + index,
           parts: {
             create: combo.parts.map(([name, quantity]) => ({
@@ -118,6 +114,43 @@ async function seedRestaurant(
       componentIds.set(combo.name, created.id);
     }
   }
+}
+
+async function addMissingPhotos(
+  db: Prisma.TransactionClient,
+  restaurantId: string,
+  seed: RestaurantSeed,
+): Promise<void> {
+  await db.restaurant.updateMany({
+    where: { id: restaurantId, photo: null },
+    data: { photo: seed.photo },
+  });
+  const dishes = seed.sections.flatMap((section) => [
+    ...(section.items ?? []),
+    ...(section.combos ?? []),
+  ]);
+  for (const { name, photo } of dishes) {
+    await db.menuComponent.updateMany({
+      where: { restaurantId, name, photo: null },
+      data: { photo },
+    });
+  }
+}
+
+async function seedRestaurant(
+  db: Prisma.TransactionClient,
+  seed: RestaurantSeed,
+  cuisineIds: Map<string, string>,
+): Promise<'added' | 'kept'> {
+  const existing = await db.restaurant.findFirst({
+    where: { name: seed.name },
+  });
+  if (existing) {
+    await addMissingPhotos(db, existing.id, seed);
+    return 'kept';
+  }
+  await addRestaurant(db, seed, cuisineIds);
+  return 'added';
 }
 
 async function seedAdmin(): Promise<void> {
@@ -139,14 +172,17 @@ async function seedAdmin(): Promise<void> {
 }
 
 try {
-  await clearCatalog();
   const cuisineIds = await seedCuisines();
+  let added = 0;
   for (const restaurant of restaurants) {
-    await prisma.$transaction((db) =>
+    const outcome = await prisma.$transaction((db) =>
       seedRestaurant(db, restaurant, cuisineIds),
     );
+    added += outcome === 'added' ? 1 : 0;
   }
-  console.log(`Seeded ${restaurants.length} restaurants`);
+  console.log(
+    `Added ${added} restaurants, kept ${restaurants.length - added} as they were`,
+  );
   await seedAdmin();
 } finally {
   await prisma.$disconnect();

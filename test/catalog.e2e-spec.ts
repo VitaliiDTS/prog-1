@@ -55,15 +55,21 @@ describe('Catalog (e2e, seeded database)', () => {
 
   it('lists the seeded restaurants by name', async () => {
     expect(names(await listRestaurants())).toEqual([
+      'Avocado',
+      'Ayda',
       'Epic Cheeseburger Cafe',
+      'Khinkalnia',
       'LA Piec',
       'Lviv Croissants',
       'Lviv Handmade Chocolate',
       'Magic Bowls',
+      'Na Mangal Kebab House',
       'Puzata Khata',
+      'RAMEN MO',
       'Rebernya pid Arsenalom',
       'SHOco',
       'Sushiya',
+      'Tretie Mistse',
     ]);
   });
 
@@ -71,6 +77,7 @@ describe('Catalog (e2e, seeded database)', () => {
     expect(names(await listRestaurants('?cuisine=pizza'))).toEqual(['LA Piec']);
     expect(names(await listRestaurants('?priceLevel=1'))).toEqual([
       'Lviv Croissants',
+      'Na Mangal Kebab House',
       'Puzata Khata',
     ]);
     expect(names(await listRestaurants('?q=sushi'))).toEqual(['Sushiya']);
@@ -90,7 +97,7 @@ describe('Catalog (e2e, seeded database)', () => {
       closesAt: '21:00',
     });
     expect(byName.get('Lviv Croissants')?.isOpen).toBe(true);
-    expect(restaurants.filter((r) => r.isOpen)).toHaveLength(7);
+    expect(restaurants.filter((r) => r.isOpen)).toHaveLength(11);
   });
 
   it('sorts by delivery time and puts closed restaurants last', async () => {
@@ -98,9 +105,11 @@ describe('Catalog (e2e, seeded database)', () => {
     const open = restaurants.filter((r) => r.delivery?.available);
     const etas = open.map((r) => r.delivery?.etaMinutes ?? 0);
 
-    expect(open).toHaveLength(7);
+    expect(open).toHaveLength(11);
     expect(etas).toEqual([...etas].sort((a, b) => a - b));
-    expect(names(restaurants.slice(7)).sort()).toEqual([
+    expect(names(restaurants.slice(11)).sort()).toEqual([
+      'Ayda',
+      'RAMEN MO',
       'Rebernya pid Arsenalom',
       'Sushiya',
     ]);
