@@ -8,21 +8,17 @@ One NestJS application, one database, one deployment. The code is split into mod
 flowchart TD
   review[review] --> ordering
   review --> catalog
-  review --> delivery
   notification[notification] --> ordering
-  notification --> loyalty
   notification --> events
   delivery[delivery] --> ordering
   delivery --> catalog
   delivery --> geo
   delivery --> events
   ordering[ordering] --> catalog
-  ordering --> geo
   ordering --> payment
   ordering --> loyalty
   ordering --> events
   loyalty[loyalty] --> payment
-  loyalty --> events
   identity[identity] --> prisma
   catalog[catalog] --> prisma
   payment[payment] --> prisma
@@ -38,7 +34,7 @@ flowchart TD
 | `prisma` | The database client | |
 | `identity` | Sign-up, sign-in, JWT, roles, the profile | |
 | `catalog` | Restaurants, menus, combo meals, favourites, the rating | Composite |
-| `geo` | The road route and the address search | Adapter |
+| `geo` | The road route for the map and the address search | Adapter |
 | `payment` | Card payments: monobank, the built-in test bank, refunds | Adapter |
 | `events` | The in-process domain event bus | Observer |
 | `loyalty` | Points, regular customers, Leleka Plus | |
