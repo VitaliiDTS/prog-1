@@ -9,6 +9,7 @@ erDiagram
   users ||--o| loyalty_accounts : has
   users ||--o{ reviews : writes
   users ||--o{ notifications : receives
+  users ||--o{ payments : pays
   restaurants ||--o{ menu_sections : has
   restaurants ||--o{ menu_components : has
   restaurants ||--o{ orders : receives
@@ -21,7 +22,7 @@ erDiagram
   orders ||--o{ order_lines : contains
   orders ||--o{ order_adjustments : discounts
   orders ||--o{ order_status_history : logs
-  orders ||--o{ payments : charges
+  orders |o--o{ payments : is_paid_by
   orders ||--o{ loyalty_entries : earns
   orders ||--o{ notifications : triggers
   orders ||--o| reviews : is_reviewed_by
@@ -93,6 +94,19 @@ erDiagram
     text label
     decimal amount
   }
+  payments {
+    uuid id PK
+    uuid customer_id FK
+    uuid order_id FK
+    text purpose
+    text provider
+    text provider_ref
+    text page_url
+    decimal amount
+    enum status
+    text fail_reason
+    timestamptz created_at
+  }
   loyalty_accounts {
     uuid user_id PK
     int points
@@ -131,7 +145,7 @@ erDiagram
  public | order_lines          | the name and price snapshot of each line
  public | order_status_history | every status with its timestamp
  public | orders               | the orders
- public | payments             | what the mock bank did
+ public | payments             | every payment: for an order, or for Leleka Plus when order_id is null
  public | restaurant_cuisines  | restaurants to cuisines
  public | restaurants          | the nine real Lviv restaurants
  public | reviews              | one per delivered order
@@ -149,6 +163,7 @@ erDiagram
 | `order_adjustments` | `amount > 0`, `label` not empty, unique `(order_id, position)` | A discount line always says what it is |
 | `loyalty_accounts` | `points >= 0`, `delivered_orders >= 0` | Points can never go negative, whatever happens in code |
 | `loyalty_entries` | `points <> 0`, `reason` not empty | Every ledger row means something |
+| `payments` | `amount >= 0`, `purpose` not empty, `customer_id` required | A payment always says who paid and what for |
 | `reviews` | `rating BETWEEN 1 AND 5`, `length(text) <= 500`, `order_id` unique | One review per delivered order |
 
 `npm run db:check` compares the Prisma schema with the database and fails if they differ; it runs in CI next to the tests.

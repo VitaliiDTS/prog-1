@@ -8,7 +8,7 @@
 | Customer | a signed-in guest | Everything a guest can do, plus checkout, payment, live tracking, notifications, favourites, repeat order, reviews, points and Leleka Plus |
 | Admin | the staff account | The board of every order and the steps it can take, opening hours, pausing a restaurant, dish availability, the people list |
 | The system | timers and the courier simulation | Moves a demo order on, rides the courier along the route, writes notifications |
-| Mock bank | a module of this project standing in for a payment provider | Approves or declines a payment on the test bank page |
+| Bank | monobank acquiring, or the built-in test bank when there is no token | Takes the card on its own page, says whether it was paid, returns the money |
 | OSRM and Nominatim | public OpenStreetMap services | The road route and the address search; the app answers without them |
 
 A courier is not an actor in this project: the ride is simulated, as the brief allows.
@@ -29,7 +29,7 @@ flowchart LR
     UC4(Fill the cart)
     UC5(Price the cart and the ETA)
     UC6(Place the order)
-    UC7(Pay on the test bank page)
+    UC7(Pay on the page of the bank)
     UC8(Follow the courier on the map)
     UC9(Get notifications)
     UC10(Cancel the order)
@@ -44,7 +44,7 @@ flowchart LR
     UC17(Dish availability)
     UC18(See the people)
   end
-  B([Mock bank]):::ext
+  B([Bank]):::ext
   M([OSRM, Nominatim]):::ext
 
   C -. "a customer can do everything a guest can" .-> G
@@ -84,7 +84,7 @@ flowchart LR
 2. The web app asks `POST /orders/quote`. `CheckoutFacade` checks the restaurant is open, every dish is available, the address is inside the delivery radius and the cart reaches the minimum order, then prices all three delivery options and applies the customer's loyalty.
 3. The customer picks a delivery option, a payment method and whether to spend points, and sends `POST /orders`.
 4. The server prices the cart again from the database — it never trusts a price from the browser — builds the order through `Order.builder()`, writes it with its line and price snapshot, and spends the points.
-5. Cash: the order is `PLACED` at once. Card: it waits in `PENDING_PAYMENT` and the customer approves or declines it on `/pay/[id]`; a decline cancels the order.
+5. Cash: the order is `PLACED` at once. Card: it waits in `PENDING_PAYMENT`, the customer pays on the page of the bank, and the order is `PLACED` once the bank confirms it to the server. An order that is not paid for within 15 minutes is cancelled and the points come back.
 6. Every status change publishes a domain event, so a notification appears and the demo progression schedules the next step.
 
 ## Follow the delivery

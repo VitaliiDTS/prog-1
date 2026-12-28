@@ -10,8 +10,8 @@ Nine GoF patterns, each one because the code is better with it. The colours foll
 | State | `ordering/domain/order.ts` | Nine statuses and eleven actions; each state allows only what makes sense | A 99-cell switch repeated for every action |
 | Strategy | `ordering/domain/delivery-option.ts`, `ordering/payment-strategies.ts` | Delivery and payment are chosen by the customer and differ in price, time and flow | `if (type === 'EXPRESS')` in the price, the ETA and the checkout |
 | Decorator | `ordering/domain/loyalty-pricing.ts` | Three price changes, applied in order, each one leaving a named line | One method that knows every discount and their order |
-| Adapter | `geo/infrastructure`, `payment/infrastructure` | OSRM, Nominatim and the mock bank speak their own shapes | The domain would carry metres, seconds and `[lng, lat]` |
-| Observer | `events/domain-events.ts` | One status change feeds notifications, the demo progression, the ride and the points | `ordering` would call four other modules by hand |
+| Adapter | `geo/infrastructure`, `payment/infrastructure` | OSRM and the banks speak their own shapes | The domain would carry metres, `[lng, lat]`, kopecks and the statuses of one particular bank |
+| Observer | `events/domain-events.ts` | One status change feeds notifications, the demo progression, the ride, the points and the refunds | Every method that moves an order would call all of them by hand |
 | Factory Method | `notification/notification-factory.ts` | Each status writes its own notification | A switch over nine statuses inside the notification service |
 
 ## catalog: Composite
@@ -105,7 +105,8 @@ classDiagram
   class Pickup
   class PaymentStrategy {
     <<interface>>
-    +pay(order, approved, at) PaymentOutcome
+    +open(order, restaurantName) url
+    +settle(order, at)
     +refund(order)
   }
   class CardOnlinePayment
@@ -172,7 +173,7 @@ classDiagram
   style PointsPayment fill:#d4b8f0
 ```
 
-**Facade.** `CheckoutFacade` is the only thing the controller talks to. It asks the catalog for a priced snapshot of the cart, the geo module for the road distance, the validator for the rules, the decorator chain for the price, the loyalty for the customer's status, the builder for the order and a payment strategy for the money. It decides the order of the steps and what happens when the bank says no; the rules themselves live in the subsystems.
+**Facade.** `CheckoutFacade` is the only thing the controller talks to. It asks the catalog for a priced snapshot of the cart, the geo module for the road distance, the validator for the rules, the decorator chain for the price, the loyalty for the customer's status, the builder for the order and a payment strategy for the money. It decides the order of the steps; the rules themselves live in the subsystems. What happens after that, the payment and the lifecycle, belongs to `OrderingService`.
 
 **Builder.** `Order.builder()` returns an `OrderBuilder`, and `build()` is where the invariants are checked — a delivery order needs an address, a pickup order must not have one, there has to be at least one line. The order's fields are readonly afterwards, and the status only moves through the state classes.
 
@@ -182,8 +183,8 @@ classDiagram
 stateDiagram-v2
   [*] --> PENDING_PAYMENT : card
   [*] --> PLACED : cash
-  PENDING_PAYMENT --> PLACED : payment approved
-  PENDING_PAYMENT --> CANCELLED : declined or cancelled
+  PENDING_PAYMENT --> PLACED : the bank confirms
+  PENDING_PAYMENT --> CANCELLED : not paid in time or cancelled
   PLACED --> ACCEPTED : restaurant accepts
   PLACED --> REJECTED : restaurant rejects
   PLACED --> CANCELLED : customer or admin
@@ -201,7 +202,7 @@ stateDiagram-v2
   REJECTED --> [*]
 ```
 
-**Strategy.** `DeliveryOption` answers the fee, the ETA and the surcharge; `Pickup` is free and never needs an address. `PaymentStrategy` decides what placing an order means: a card order waits for the bank, a cash order is placed at once. Both are chosen by the customer at checkout and do not change afterwards — that is what separates them from State.
+**Strategy.** `DeliveryOption` answers the fee, the ETA and the surcharge; `Pickup` is free and never needs an address. `PaymentStrategy` decides what placing an order means: `CardOnlinePayment` opens a page of the bank and lets the order through only when the bank says it is paid, `CashOnDelivery` places it at once and has nothing to return. Both are chosen by the customer at checkout and do not change afterwards — that is what separates them from State.
 
 **Decorator.** The price is built by wrapping the base calculator:
 
@@ -225,8 +226,22 @@ classDiagram
   class RoutingService
   class PaymentGateway {
     <<abstract>>
-    +charge(reference, amount, approve) PaymentResult
-    +refund(reference)
+    +open(request) PaymentPage
+    +check(paymentRef) PaymentState
+    +withdraw(paymentRef)
+    +refund(paymentRef, amount)
+  }
+  class PaymentGateways {
+    +current
+    +byProvider(provider) PaymentGateway
+  }
+  class PaymentService
+  class MonobankGatewayAdapter
+  class MonobankApi {
+    +createInvoice(request)
+    +invoiceStatus(invoiceId)
+    +removeInvoice(invoiceId)
+    +cancelInvoice(invoiceId, amount)
   }
   class MockBankGatewayAdapter
   class MockBankApi
@@ -234,15 +249,22 @@ classDiagram
   RoutingService --> Router
   Router <|-- OsrmRouter
   Router <|-- StraightLineRouter
+  PaymentService --> PaymentGateways
+  PaymentGateways o-- PaymentGateway
+  PaymentGateway <|-- MonobankGatewayAdapter
   PaymentGateway <|-- MockBankGatewayAdapter
+  MonobankGatewayAdapter --> MonobankApi
   MockBankGatewayAdapter --> MockBankApi
 
   style OsrmRouter fill:#fff2a8
   style StraightLineRouter fill:#fff2a8
+  style MonobankGatewayAdapter fill:#fff2a8
   style MockBankGatewayAdapter fill:#fff2a8
 ```
 
-`OsrmRouter` turns `[lng, lat]`, metres and seconds into a `Route` of `GeoPoint`s, kilometres and minutes, and gives up after 2.5 seconds. When `OSRM_URL` is empty or OSRM fails, `RoutingService` falls back to `StraightLineRouter`, which draws the straight line times 1.3 — the app runs with no external service at all. `MockBankGatewayAdapter` wraps the fake bank API in the same way, so `ordering` only ever sees `PaymentGateway`.
+`OsrmRouter` turns `[lng, lat]`, metres and seconds into a `Route` of `GeoPoint`s, kilometres and minutes, and gives up after 2.5 seconds. When `OSRM_URL` is empty or OSRM fails, `RoutingService` falls back to `StraightLineRouter`, which draws the straight line times 1.3 — the app runs with no external service at all. 
+
+The banks are the plainest case for the pattern. monobank counts in kopecks, calls a payment an invoice and has its own list of statuses; `MonobankGatewayAdapter` turns all of it into `Money` and three answers: waiting, paid or closed. A refused card is still "waiting", because monobank lets the customer try again on the same invoice. `MockBankGatewayAdapter` does the same for the built-in test bank. The module takes monobank when `MONOBANK_TOKEN` is set and the test bank otherwise, and nothing above the port knows which one it is.
 
 ## events, notification and delivery: Observer and Factory Method
 
@@ -259,6 +281,8 @@ classDiagram
   class OrderNotifications
   class OrderProgress
   class OrderRewards
+  class OrderPayments
+  class OrderStream
   class DeliveryService
   class OrderNotificationFactory {
     <<abstract>>
@@ -273,6 +297,8 @@ classDiagram
   DomainEvents <-- OrderNotifications : subscribes
   DomainEvents <-- OrderProgress : subscribes
   DomainEvents <-- OrderRewards : subscribes
+  DomainEvents <-- OrderPayments : subscribes
+  DomainEvents <-- OrderStream : subscribes
   DomainEvents <-- DeliveryService : subscribes
   OrderNotifications --> OrderNotificationFactory
   OrderNotificationFactory <|-- OrderPlaced
@@ -283,6 +309,8 @@ classDiagram
   style OrderNotifications fill:#b9e4b0
   style OrderProgress fill:#b9e4b0
   style OrderRewards fill:#b9e4b0
+  style OrderPayments fill:#b9e4b0
+  style OrderStream fill:#b9e4b0
   style DeliveryService fill:#b9e4b0
   style OrderNotificationFactory fill:#d7b899
   style OrderPlaced fill:#d7b899
@@ -290,7 +318,7 @@ classDiagram
   style OrderDelivered fill:#d7b899
 ```
 
-**Observer.** `DomainEvents` is the subject: `on(type, handler)` subscribes, `publish(event)` calls every subscriber and logs the ones that throw instead of failing the request. Four subscribers listen to the same status change and know nothing about each other.
+**Observer.** `DomainEvents` is the subject: `on(type, handler)` subscribes, `publish(event)` calls every subscriber and logs the ones that throw instead of failing the request. Six subscribers listen to the same status change and know nothing about each other: when an order is cancelled, one writes the message, one gives the points back, one returns the money and one tells the open order page.
 
 **Factory Method.** `OrderNotificationFactory.notificationFor(...)` is the template: it fills the common fields and asks the abstract `createNotification` for the title and the text. Each status has its own subclass, so adding one is a new class and a line in the map, with nothing else to touch.
 

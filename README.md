@@ -96,7 +96,8 @@ All routes start with `/api`.
 | GET | `/orders/:id/review` | `{ review }` for your own order, `null` when there is none |
 | POST | `/orders/:id/review` | Reviews your own delivered order. Body: `rating` 1–5, `text` |
 | GET | `/loyalty` | Points, the regular-customer status, the Leleka Plus card and the last 20 ledger entries |
-| POST | `/loyalty/plus` | Buys or renews Leleka Plus through the test bank. Body: `approved` |
+| POST | `/loyalty/plus` | Opens a payment for 30 days of Leleka Plus. Returns `{ url }`, the page of the bank |
+| POST | `/loyalty/plus/check` | Asks the bank about that payment and returns the same answer as `GET /loyalty` |
 | GET | `/favorites` | The signed-in customer's favourite restaurants, newest first. Query: `lat`, `lng` |
 | GET | `/favorites/ids` | The same list as plain restaurant ids, for the hearts in the catalog |
 | PUT | `/restaurants/:id/favorite` | Adds a favourite. Adding it twice changes nothing |
@@ -106,7 +107,10 @@ All routes start with `/api`.
 | POST | `/orders` | Places an order. Body: the quote body plus `deliveryType`, `paymentMethod` and an optional `comment`. Delivery needs an address, pickup takes none |
 | GET | `/orders` | The signed-in customer's orders, newest first |
 | GET | `/orders/:id` | One order with its lines, price and status history |
-| POST | `/orders/:id/payment` | Body: `approved`. The test bank either places the order or cancels it |
+| POST | `/orders/:id/payment` | Opens a card payment for the order. Returns `{ url }`, the page of the bank, or `null` when there is nothing to pay. Asking again returns the same page |
+| POST | `/orders/:id/payment/check` | Asks the bank about the payment and returns the order |
+| GET | `/test-bank/:ref` | The built-in test bank: what is being paid for, how much, and whether it is still open. Public |
+| POST | `/test-bank/:ref` | The built-in test bank: approves or declines a payment. Body: `approved`. Public |
 | POST | `/orders/:id/cancel` | Body: optional `reason`. Only while the state allows it |
 | GET | `/orders/:id/delivery` | The restaurant, the address, the road between them and where the courier is now |
 | GET | `/orders/:id/courier` | Server-sent events with the courier's position while the order is on its way |
@@ -132,7 +136,25 @@ On top of the dishes every order pays a service fee of 5%, at least 9 UAH. There
 
 The server never trusts prices from the client: it reads them from the database and stores a name and price snapshot on every order line, so a later menu change leaves old orders alone. Before pricing it checks that the restaurant is open, that every dish is available, that the address is inside the delivery radius and that the cart reaches the minimum order; a broken rule gives 422 with a `problem` code (`RESTAURANT_CLOSED`, `ITEM_UNAVAILABLE`, `OUT_OF_DELIVERY_ZONE`, `BELOW_MINIMUM_ORDER`, `CASH_LIMIT_EXCEEDED`). An action the order's state forbids gives 409.
 
-Card payments go through a mock bank: the order waits in `PENDING_PAYMENT`, the customer approves or declines it on the Leleka Test Bank page, and the gateway either places the order or cancels it. No card numbers are collected anywhere. Cash orders are placed straight away and are paid to the courier.
+Cash orders are placed straight away and are paid to the courier. A card order waits in `PENDING_PAYMENT` until the bank confirms the money.
+
+### Card payments
+
+The card number is typed on the page of the bank and never reaches this project. The API opens a payment, the customer goes to the bank and comes back, and the order moves on only after the API has asked the bank itself, so an address typed into the browser proves nothing.
+
+| `MONOBANK_TOKEN` | Who takes the payment |
+| --- | --- |
+| a token | [monobank acquiring](https://monobank.ua/api-docs/acquiring) |
+| empty | The built-in test bank: a page with "Approve" and "Decline". The automated tests always use it |
+
+To try monobank without real money, sign in at <https://api.monobank.ua> with the monobank app, create a personal token and put it in `.env` as `MONOBANK_TOKEN`. With this token the acquiring API works in test mode: the card `4242 4242 4242 4242`, `12/30`, `123` works, and the next page lets you confirm or refuse the payment. A token from the merchant cabinet (`web.monobank.ua`) takes real money, so do not use that one here. A personal token can also read your own accounts: keep it in `.env`, which git ignores.
+
+The bank sends the customer back to `WEB_ORIGIN`, so it has to be the address the web app really runs on.
+
+- The API asks the bank about every open payment each `PAYMENT_CHECK_SECONDS` seconds (5 by default, 0 switches it off), so an order moves on even when the customer closes the page of the bank. No webhook is needed, and it works on localhost.
+- After a refusal at monobank the customer may try again or take another card. An order nobody pays for within 15 minutes is cancelled.
+- The money and the spent points go back when a customer or an admin cancels an order and when the restaurant rejects it. If the bank does not answer, the refund is tried again until it succeeds, also after a restart.
+- Every payment, Leleka Plus included, is a row in `payments` with its bank, so a payment is always returned through the bank that took it.
 
 ### The admin side
 
@@ -144,7 +166,7 @@ A review belongs to one delivered order: the customer who placed it writes 1–5
 
 ### Loyalty
 
-A delivered order gives 1 point for every 10 UAH of food. A point is worth 1 UAH at checkout, and points can pay for at most 30% of an order; the server clamps whatever the client asks for to that and to the balance. After 5 delivered orders a customer is a regular and takes 5% off the dishes. "Leleka Plus" costs 199 UAH for 30 days through the test bank and covers standard delivery (an express order still pays the 30 UAH surcharge).
+A delivered order gives 1 point for every 10 UAH of food. A point is worth 1 UAH at checkout, and points can pay for at most 30% of an order; the server clamps whatever the client asks for to that and to the balance. After 5 delivered orders a customer is a regular and takes 5% off the dishes. "Leleka Plus" costs 199 UAH for 30 days, is paid for like a card order and covers standard delivery (an express order still pays the 30 UAH surcharge).
 
 The three price changes are **Decorator**s around the base `PriceCalculator`, applied in that order, each adding a named line to the order:
 
@@ -152,13 +174,13 @@ The three price changes are **Decorator**s around the base `PriceCalculator`, ap
 PointsPayment( FreeStandardDelivery( RegularCustomerDiscount( BasePriceCalculator ) ) )
 ```
 
-Points are spent when the order is created and come back if it is cancelled. They are awarded when the order reaches `DELIVERED`, once per order, from the `ordering` module's own subscriber — `loyalty` knows nothing about orders.
+Points are spent when the order is created and come back if it is cancelled, rejected or never paid for. They are awarded when the order reaches `DELIVERED`, once per order, from the `ordering` module's own subscriber — `loyalty` knows nothing about orders.
 
 ### Order lifecycle and notifications
 
 An order walks through `PENDING_PAYMENT` → `PLACED` → `ACCEPTED` → `PREPARING` → `READY` → `DELIVERING` → `DELIVERED`, or ends in `CANCELLED` or `REJECTED`. Every state is a class that allows only the moves that make sense there, so the order itself decides what may happen next instead of a flag somewhere in a service. Each move is written to `order_status_history` with its timestamp.
 
-A customer may cancel while the order waits for its payment, is placed or is accepted; from `PREPARING` on only an admin may, because the food is already being cooked. A card payment goes back to the card on cancellation; a cash order never charged anything.
+A customer may cancel while the order waits for its payment, is placed or is accepted; from `PREPARING` on only an admin may, because the food is already being cooked. A card payment goes back to the card when the order is cancelled or rejected; a cash order never charged anything.
 
 Every move publishes one domain event. The subscribers are independent: notifications write an in-app message, the demo progression schedules the next move, and later stages (delivery, loyalty) listen to the same event. A failing subscriber is logged and does not break the others or the request.
 
@@ -223,7 +245,7 @@ src/
 ├─ events/            in-process domain events
 ├─ geo/               routes and address search
 ├─ delivery/          the courier on its way
-├─ payment/           the payment gateway port and the mock bank adapter
+├─ payment/           the payment gateway port, the monobank and test bank adapters
 ├─ ordering/          cart quotes, checkout, orders and their lifecycle
 └─ notification/      in-app notifications for order statuses
 prisma/
@@ -242,7 +264,7 @@ Modules:
 | `events` | Domain events | Observer | done |
 | `identity` | Sign-up, sign-in, users and roles | | done |
 | `geo` | Routes and address search | Adapter | done |
-| `payment` | Payments via a mock bank | Adapter | done |
+| `payment` | Card payments through monobank or the built-in test bank | Adapter | done |
 | `loyalty` | Points, regular customers, Leleka Plus | | done |
 | `ordering` | Orders and checkout | Facade, Builder, State, Strategy, Decorator | done |
 | `delivery` | The courier ride and live tracking | Observer | done |

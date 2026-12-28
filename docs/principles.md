@@ -7,7 +7,7 @@
 | Information Expert | `Order`, `ComboMeal`, `LoyaltyAccount` | The class that holds the data answers the question: `order.foodSubtotal()` sums its own lines, `ComboMeal.price()` knows its parts and its discount, `LoyaltyAccount.spendable(gross)` knows the balance and the cap |
 | Creator | `OrderBuilder`, `CheckoutFacade` | The builder creates the `Order` because it gathers everything the order needs; the facade creates the builder because it holds the request |
 | Controller | `OrderingController`, `AdminOrderController` | One thin HTTP layer per use case group: parse, call a service, map a DTO, nothing else |
-| Low Coupling | `DomainEvents` | Four subscribers react to a status change and `ordering` knows none of them |
+| Low Coupling | `DomainEvents` | Six subscribers react to a status change and the code that moves the order knows none of them |
 | High Cohesion | the module list | Each module owns one subject; `.dependency-cruiser.cjs` fails the build when something reaches outside it |
 | Polymorphism | `OrderState`, `DeliveryOption`, `PaymentStrategy`, `MenuComponent` | Behaviour that varies by type lives in the type, not in a `switch` |
 | Indirection | `Router`, `PaymentGateway`, the repositories | Abstract classes between the domain and the world outside it |
@@ -22,7 +22,7 @@
 
 **Liskov.** Every `DeliveryOption` answers a fee, an ETA and a surcharge, including `Pickup` with its zero fee; every `OrderState` answers the full action list, refusing what it cannot do by throwing the same `IllegalOrderTransitionError` the base class throws. A subclass never narrows what the caller may ask.
 
-**Interface segregation.** The ports are small: `Router.route(from, to)`, `PaymentGateway.charge/refund`, `FavoriteRepository` with three methods. `ordering` is given `LoyaltyService` but only ever calls `statusFor`, `spend`, `refund` and `award`; the DTO it receives, `LoyaltyStatus`, has three fields and no behaviour.
+**Interface segregation.** The ports are small: `Router.route(from, to)`, `PaymentGateway` with four methods, `FavoriteRepository` with three methods. `ordering` is given `LoyaltyService` but only ever calls `statusFor`, `spend`, `refund` and `award`; the DTO it receives, `LoyaltyStatus`, has three fields and no behaviour.
 
 **Dependency inversion.** The domain depends on abstract classes, the Nest module binds the implementation:
 
@@ -32,11 +32,12 @@
 { provide: PaymentGateway, useClass: MockBankGatewayAdapter }
 ```
 
-The unit tests bind their own fakes instead, which is why 233 of them run with no database at all.
+The unit tests bind their own fakes instead, which is why 272 of them run with no database at all.
 
 ## What was deliberately left simple
 
 - No CQRS, no event sourcing, no hexagonal ports between modules: the dependency rules already keep the direction straight.
 - No Singleton: a Nest provider is one instance per application anyway, and the tests can replace it.
 - No Chain of Responsibility for the checkout rules: there are five, they always all run, and `OrderValidator` with two methods says that more plainly.
-- The payment is one step — charge on checkout, refund on cancel — instead of the hold-and-capture a real provider would use.
+- The payment is charged at once and returned on a cancellation. Holding the money and capturing it on delivery would be closer to a large service, but it adds one more state to every payment.
+- The server asks the bank about open payments instead of waiting for a webhook. A webhook needs a public address, and this project runs on localhost.

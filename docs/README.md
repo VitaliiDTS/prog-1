@@ -7,7 +7,7 @@ Design notes for the course project. Every diagram is Mermaid, so GitHub renders
 | [use-cases.md](use-cases.md) | The actors, the use case diagram and three key scenarios |
 | [architecture.md](architecture.md) | The modular monolith, the layers inside a module and the rules a build step enforces |
 | [patterns.md](patterns.md) | The nine GoF patterns: a class diagram per module, the problem each one solves and where it lives |
-| [sequences.md](sequences.md) | Checkout and live tracking, step by step |
+| [sequences.md](sequences.md) | Checkout, the refund and live tracking, step by step |
 | [database.md](database.md) | The ER diagram and the tables |
 | [principles.md](principles.md) | GRASP and SOLID against concrete classes |
 | [screenshots/](screenshots) | The screens of the running app |

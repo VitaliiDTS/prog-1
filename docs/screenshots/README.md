@@ -12,7 +12,7 @@ Taken from the running app at 1280 px against the seeded local database, except 
 | `06-cart.jpg` | The cart with its summary |
 | `07-checkout.jpg` | Checkout: the three delivery options and a price with the Leleka Plus and points lines (Decorator) |
 | `08-checkout-points.jpg` | The points section and the payment choice (Strategy) |
-| `09-test-bank.jpg` | The test bank page that stands in for a payment provider |
+| `09-test-bank.jpg` | The built-in test bank, used when there is no monobank token |
 | `10-order-placed.jpg` | The order right after payment: the map, the price and the timeline |
 | `11-order-ready.jpg` | The same order at `READY` |
 | `12-not-found.jpg` | The 404 page — also what a customer sees at `/admin` |
@@ -29,3 +29,5 @@ Taken from the running app at 1280 px against the seeded local database, except 
 | `23-sign-in.jpg` | Sign in |
 | `24-database.jpg` | `psql`: the tables, a few orders, their adjustments and a review |
 | `25-checks.jpg` | The checks that guard the repository, all green |
+| `26-monobank.jpg` | The payment page of monobank in test mode |
+| `27-unpaid-order.jpg` | An order that waits for its payment |

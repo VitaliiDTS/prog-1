@@ -39,7 +39,7 @@ flowchart TD
 | `identity` | Sign-up, sign-in, JWT, roles, the profile | |
 | `catalog` | Restaurants, menus, combo meals, favourites, the rating | Composite |
 | `geo` | The road route and the address search | Adapter |
-| `payment` | The mock bank | Adapter |
+| `payment` | Card payments: monobank, the built-in test bank, refunds | Adapter |
 | `events` | The in-process domain event bus | Observer |
 | `loyalty` | Points, regular customers, Leleka Plus | |
 | `ordering` | The cart quote, checkout, the order and its lifecycle | Facade, Builder, State, Strategy, Decorator |
@@ -70,15 +70,15 @@ A controller never touches a repository directly, and `domain/` never imports a 
 - **generated client** — the Prisma client is only for `prisma/` and `*/infrastructure/`;
 - **no circular** — no cycles anywhere.
 
-`npm run depcruise` fails the build on a violation, and CI runs it on every push. At the time of writing: 185 modules, 718 dependencies, no violations.
+`npm run depcruise` fails the build on a violation, and CI runs it on every push. At the time of writing: 201 modules, 797 dependencies, no violations.
 
 ## How a module talks to another one
 
 Three ways, in order of preference:
 
-1. **A domain event** (`events`): the publisher knows nothing about the subscribers. The order lifecycle uses this — notifications, the demo progression, the courier ride and the loyalty award all listen to `order.status-changed`.
+1. **A domain event** (`events`): the publisher knows nothing about the subscribers. The order lifecycle uses this — notifications, the demo progression, the courier ride, the loyalty points and the payments all listen to `order.status-changed`.
 2. **An injected service of a module it is allowed to see**: `ordering` asks `catalog` for a menu snapshot and `loyalty` for the customer's status.
-3. **A port with an adapter**: `geo` has `Router`, `payment` has `PaymentGateway`. The outside world sits behind an abstract class, so a missing OSRM only means another implementation answers.
+3. **A port with an adapter**: `geo` has `Router`, `payment` has `PaymentGateway`. The outside world sits behind an abstract class, so a missing OSRM or a missing bank token only means another implementation answers.
 
 ## Running it
 
