@@ -12,13 +12,11 @@ import type {
 import { Clock } from '../src/common/clock.js';
 import { Money } from '../src/common/money.js';
 import type { SessionDto } from '../src/identity/identity.dto.js';
-import type {
-  LoyaltyDto,
-  PlusPurchaseDto,
-} from '../src/loyalty/loyalty.dto.js';
+import type { LoyaltyDto, PlusPaymentDto } from '../src/loyalty/loyalty.dto.js';
 import { LoyaltyService } from '../src/loyalty/loyalty.service.js';
 import type {
   CartQuoteDto,
+  PaymentPageDto,
   PlacedOrderDto,
 } from '../src/ordering/ordering.dto.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -102,6 +100,12 @@ describe('Loyalty (e2e, seeded database)', () => {
         .expect(201)
     ).body as PlacedOrderDto;
 
+  const decide = (url: string | null, approved: boolean) =>
+    http()
+      .post(`/api/test-bank/${url?.split('/').at(-1)}`)
+      .send({ approved })
+      .expect(200);
+
   it('asks for a signed-in customer', async () => {
     await http().get('/api/loyalty').expect(401);
   });
@@ -150,6 +154,29 @@ describe('Loyalty (e2e, seeded database)', () => {
     expect((await loyalty()).points).toBe(5);
   });
 
+  it('gives the points back when the bank declines the card', async () => {
+    const placed = (
+      await authorized('post', '/api/orders')
+        .send({
+          restaurantId: restaurant.id,
+          items: [{ componentId: dish.id, quantity: 10 }],
+          deliveryType: 'PICKUP',
+          paymentMethod: 'CARD_ONLINE',
+          usePoints: 5,
+        })
+        .expect(201)
+    ).body as PlacedOrderDto;
+    expect((await loyalty()).points).toBe(0);
+
+    const path = `/api/orders/${placed.order.id}/payment`;
+    const page = (await authorized('post', path).expect(200))
+      .body as PaymentPageDto;
+    await decide(page.url, false);
+    await authorized('post', `${path}/check`).expect(200);
+
+    expect((await loyalty()).points).toBe(5);
+  });
+
   it('never spends more points than the customer has', async () => {
     const placed = await placeCashOrder(1000);
 
@@ -160,19 +187,24 @@ describe('Loyalty (e2e, seeded database)', () => {
   });
 
   it('sells Leleka Plus and makes standard delivery free', async () => {
-    const declined = (
-      await authorized('post', '/api/loyalty/plus')
-        .send({ approved: false })
-        .expect(201)
-    ).body as PlusPurchaseDto;
-    expect(declined.bought).toBe(false);
+    const buyPlus = async (approved: boolean) => {
+      const page = (await authorized('post', '/api/loyalty/plus').expect(200))
+        .body as PlusPaymentDto;
+      await decide(page.url, approved);
+      return (await authorized('post', '/api/loyalty/plus/check').expect(200))
+        .body as LoyaltyDto;
+    };
 
-    const bought = (
-      await authorized('post', '/api/loyalty/plus')
-        .send({ approved: true })
-        .expect(201)
-    ).body as PlusPurchaseDto;
-    expect(bought.bought).toBe(true);
+    expect((await buyPlus(false)).plus).toBe(false);
+    expect((await buyPlus(true)).plus).toBe(true);
+    const payments = await prisma.payment.findMany({
+      where: { customerId, orderId: null },
+      orderBy: { status: 'asc' },
+    });
+    expect(payments.map((payment) => payment.status)).toEqual([
+      'CHARGED',
+      'FAILED',
+    ]);
 
     const quote = (
       await authorized('post', '/api/orders/quote')

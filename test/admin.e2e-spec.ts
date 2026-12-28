@@ -11,7 +11,11 @@ import type {
 } from '../src/catalog/catalog.dto.js';
 import { Clock } from '../src/common/clock.js';
 import type { SessionDto, UserDto } from '../src/identity/identity.dto.js';
-import type { OrderDto, PlacedOrderDto } from '../src/ordering/ordering.dto.js';
+import type {
+  OrderDto,
+  PaymentPageDto,
+  PlacedOrderDto,
+} from '../src/ordering/ordering.dto.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 class NoonInKyiv extends Clock {
@@ -28,7 +32,9 @@ describe('Admin (e2e, seeded database)', () => {
   let customerToken: string;
   let customerId: string;
   let restaurant: RestaurantDetailDto;
+  let managed: RestaurantDetailDto;
   let dish: MenuComponentDto;
+  let managedDish: MenuComponentDto;
   let orderId: string;
 
   beforeAll(async () => {
@@ -80,16 +86,20 @@ describe('Admin (e2e, seeded database)', () => {
     customerId = customer.user.id;
 
     const list = (
-      await request(app.getHttpServer())
-        .get('/api/restaurants?q=Puzata')
-        .expect(200)
+      await request(app.getHttpServer()).get('/api/restaurants').expect(200)
     ).body as RestaurantSummaryDto[];
-    restaurant = (
-      await request(app.getHttpServer())
-        .get(`/api/restaurants/${list[0].id}`)
-        .expect(200)
-    ).body as RestaurantDetailDto;
+    const open = async (named: boolean) => {
+      const found = list.find(({ name }) => name.includes('Puzata') === named);
+      return (
+        await request(app.getHttpServer())
+          .get(`/api/restaurants/${found?.id}`)
+          .expect(200)
+      ).body as RestaurantDetailDto;
+    };
+    restaurant = await open(true);
     dish = restaurant.menu.flatMap((section) => section.components)[0];
+    managed = await open(false);
+    managedDish = managed.menu.flatMap((section) => section.components)[0];
 
     const placed = (
       await request(app.getHttpServer())
@@ -107,17 +117,17 @@ describe('Admin (e2e, seeded database)', () => {
   });
 
   afterAll(async () => {
+    await asAdmin('patch', `/api/admin/restaurants/${managed.id}`).send({
+      isOpen: managed.acceptingOrders,
+      opensAt: managed.opensAt,
+      closesAt: managed.closesAt,
+    });
+    await asAdmin('patch', `/api/admin/dishes/${managedDish.id}`).send({
+      available: managedDish.available,
+    });
     await prisma.order.deleteMany({ where: { customerId } });
     await prisma.user.delete({ where: { id: customerId } });
     await prisma.user.delete({ where: { id: adminId } });
-    await prisma.restaurant.update({
-      where: { id: restaurant.id },
-      data: { isOpen: true, opensMinute: 480, closesMinute: 1320 },
-    });
-    await prisma.menuComponent.update({
-      where: { id: dish.id },
-      data: { available: true },
-    });
     await app.close();
   });
 
@@ -162,13 +172,55 @@ describe('Admin (e2e, seeded database)', () => {
       .expect(409);
   });
 
+  it('returns the money and the points of an order it rejects', async () => {
+    const asCustomer = (path: string) =>
+      http().post(path).set('Authorization', `Bearer ${customerToken}`);
+    const points = async () =>
+      (
+        await prisma.loyaltyAccount.findUniqueOrThrow({
+          where: { userId: customerId },
+        })
+      ).points;
+    const before = await points();
+    const { order } = (
+      await asCustomer('/api/orders')
+        .send({
+          restaurantId: restaurant.id,
+          items: [{ componentId: dish.id, quantity: 10 }],
+          deliveryType: 'PICKUP',
+          paymentMethod: 'CARD_ONLINE',
+          usePoints: 20,
+        })
+        .expect(201)
+    ).body as PlacedOrderDto;
+    const { url } = (
+      await asCustomer(`/api/orders/${order.id}/payment`).expect(200)
+    ).body as PaymentPageDto;
+    await http()
+      .post(`/api/test-bank/${url?.split('/').at(-1)}`)
+      .send({ approved: true })
+      .expect(200);
+    await asCustomer(`/api/orders/${order.id}/payment/check`).expect(200);
+    expect(await points()).toBe(before - 20);
+
+    await asAdmin('post', `/api/admin/orders/${order.id}/status`)
+      .send({ status: 'REJECTED', reason: 'Out of borscht' })
+      .expect(200);
+
+    const payment = await prisma.payment.findFirstOrThrow({
+      where: { orderId: order.id },
+    });
+    expect(payment.status).toBe('REFUNDED');
+    expect(await points()).toBe(before);
+  });
+
   it('closes a restaurant and changes its hours', async () => {
-    await asAdmin('patch', `/api/admin/restaurants/${restaurant.id}`)
+    await asAdmin('patch', `/api/admin/restaurants/${managed.id}`)
       .send({ isOpen: false, opensAt: '09:30', closesAt: '21:00' })
       .expect(204);
 
     const after = (
-      await http().get(`/api/restaurants/${restaurant.id}`).expect(200)
+      await http().get(`/api/restaurants/${managed.id}`).expect(200)
     ).body as RestaurantDetailDto;
     expect(after.isOpen).toBe(false);
     expect(after.opensAt).toBe('09:30');
@@ -176,25 +228,25 @@ describe('Admin (e2e, seeded database)', () => {
   });
 
   it('refuses hours that are not HH:MM', async () => {
-    await asAdmin('patch', `/api/admin/restaurants/${restaurant.id}`)
+    await asAdmin('patch', `/api/admin/restaurants/${managed.id}`)
       .send({ opensAt: '25:00', closesAt: '21:00' })
       .expect(400);
-    await asAdmin('patch', `/api/admin/restaurants/${restaurant.id}`)
+    await asAdmin('patch', `/api/admin/restaurants/${managed.id}`)
       .send({})
       .expect(400);
   });
 
   it('takes a dish off the menu', async () => {
-    await asAdmin('patch', `/api/admin/dishes/${dish.id}`)
+    await asAdmin('patch', `/api/admin/dishes/${managedDish.id}`)
       .send({ available: false })
       .expect(204);
 
     const after = (
-      await http().get(`/api/restaurants/${restaurant.id}`).expect(200)
+      await http().get(`/api/restaurants/${managed.id}`).expect(200)
     ).body as RestaurantDetailDto;
     const changed = after.menu
       .flatMap((section) => section.components)
-      .find((component) => component.id === dish.id);
+      .find((component) => component.id === managedDish.id);
     expect(changed?.available).toBe(false);
   });
 

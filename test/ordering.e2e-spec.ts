@@ -14,13 +14,19 @@ import type { SessionDto } from '../src/identity/identity.dto.js';
 import type {
   CartQuoteDto,
   OrderDto,
+  PaymentPageDto,
   PlacedOrderDto,
 } from '../src/ordering/ordering.dto.js';
+import type { TestBankPaymentDto } from '../src/payment/test-bank.dto.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 class NoonInKyiv extends Clock {
+  minutesLater = 0;
+
   now(): Date {
-    return new Date('2026-12-15T10:00:00Z');
+    return new Date(
+      Date.parse('2026-12-15T10:00:00Z') + this.minutesLater * 60_000,
+    );
   }
 }
 
@@ -28,6 +34,7 @@ const polytechnic = { text: 'Bandery St 12', lat: 49.8355, lng: 24.0143 };
 const vynnyky = { text: 'Vynnyky', lat: 49.8311, lng: 24.1322 };
 
 describe('Ordering (e2e, seeded database)', () => {
+  const clock = new NoonInKyiv();
   let app: INestApplication;
   let prisma: PrismaService;
   let token: string;
@@ -44,7 +51,7 @@ describe('Ordering (e2e, seeded database)', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(Clock)
-      .useValue(new NoonInKyiv())
+      .useValue(clock)
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -100,6 +107,29 @@ describe('Ordering (e2e, seeded database)', () => {
         })
         .expect(201)
     ).body as PlacedOrderDto;
+
+  const openPayment = async (orderId: string) =>
+    (
+      (await authorized('post', `/api/orders/${orderId}/payment`).expect(200))
+        .body as PaymentPageDto
+    ).url;
+
+  const decide = async (orderId: string, approved: boolean) => {
+    const url = await openPayment(orderId);
+    const paymentRef = url?.split('/').at(-1);
+    await http()
+      .post(`/api/test-bank/${paymentRef}`)
+      .send({ approved })
+      .expect(200);
+    return (
+      await authorized('post', `/api/orders/${orderId}/payment/check`).expect(
+        200,
+      )
+    ).body as OrderDto;
+  };
+
+  const paymentOf = (orderId: string) =>
+    prisma.payment.findFirstOrThrow({ where: { orderId } });
 
   it('quotes all three delivery options without signing in', async () => {
     const quote = (
@@ -174,30 +204,93 @@ describe('Ordering (e2e, seeded database)', () => {
     expect(placed.order.needsPayment).toBe(true);
   });
 
-  it('places the order when the test bank approves the payment', async () => {
+  it('opens one page of the bank for one order', async () => {
     const placed = await placeCardOrder();
 
-    const paid = (
-      await authorized('post', `/api/orders/${placed.order.id}/payment`)
+    const url = await openPayment(placed.order.id);
+    const again = await openPayment(placed.order.id);
+
+    expect(url).toContain('/test-bank/TXN-');
+    expect(again).toBe(url);
+    const page = (
+      await http()
+        .get(`/api/test-bank/${url?.split('/').at(-1)}`)
+        .expect(200)
+    ).body as TestBankPaymentDto;
+    expect(page).toMatchObject({
+      purpose: `Order ${placed.order.id.slice(0, 8)} at ${restaurant.name}`,
+      amount: placed.order.total,
+      open: true,
+    });
+    expect(page.returnUrl).toContain(`/pay/return/${placed.order.id}`);
+  });
+
+  it('believes the bank, not the browser', async () => {
+    const placed = await placeCardOrder();
+    await openPayment(placed.order.id);
+
+    const checked = (
+      await authorized('post', `/api/orders/${placed.order.id}/payment/check`)
         .send({ approved: true })
         .expect(200)
     ).body as OrderDto;
 
+    expect(checked.status).toBe('PENDING_PAYMENT');
+  });
+
+  it('places the order when the test bank approves the payment', async () => {
+    const placed = await placeCardOrder();
+
+    const paid = await decide(placed.order.id, true);
+
     expect(paid.status).toBe('PLACED');
     expect(paid.needsPayment).toBe(false);
+    expect(paid.history.map((entry) => entry.status)).toEqual([
+      'PENDING_PAYMENT',
+      'PLACED',
+    ]);
+    expect((await paymentOf(placed.order.id)).status).toBe('CHARGED');
+    expect(await openPayment(placed.order.id)).toBeNull();
   });
 
   it('cancels the order when the test bank declines the payment', async () => {
     const placed = await placeCardOrder();
 
-    const declined = (
-      await authorized('post', `/api/orders/${placed.order.id}/payment`)
-        .send({ approved: false })
-        .expect(200)
-    ).body as OrderDto;
+    const declined = await decide(placed.order.id, false);
 
     expect(declined.status).toBe('CANCELLED');
     expect(declined.closeReason).toBe('Not enough money on the card');
+    expect((await paymentOf(placed.order.id)).status).toBe('FAILED');
+  });
+
+  it('cancels an order nobody has paid for in fifteen minutes', async () => {
+    const opened = await placeCardOrder();
+    await openPayment(opened.order.id);
+    const forgotten = await placeCardOrder();
+    clock.minutesLater = 16;
+
+    try {
+      for (const { order } of [opened, forgotten]) {
+        const late = (
+          await authorized(
+            'post',
+            `/api/orders/${order.id}/payment/check`,
+          ).expect(200)
+        ).body as OrderDto;
+        expect(late.status).toBe('CANCELLED');
+        expect(late.closeReason).toBe('The payment was not made in time');
+      }
+    } finally {
+      clock.minutesLater = 0;
+    }
+  });
+
+  it('keeps strangers away from the payment of an order', async () => {
+    const placed = await placeCardOrder();
+
+    await http().post(`/api/orders/${placed.order.id}/payment`).expect(401);
+    await http().get('/api/test-bank/not-a-payment').expect(400);
+    await http().get(`/api/test-bank/TXN-${randomUUID()}`).expect(404);
   });
 
   it('refuses a cart below the minimum order', async () => {
@@ -236,9 +329,7 @@ describe('Ordering (e2e, seeded database)', () => {
 
   it('lets the customer cancel a paid order and refuses it twice', async () => {
     const placed = await placeCardOrder();
-    await authorized('post', `/api/orders/${placed.order.id}/payment`)
-      .send({ approved: true })
-      .expect(200);
+    await decide(placed.order.id, true);
 
     const cancelled = (
       await authorized('post', `/api/orders/${placed.order.id}/cancel`)
@@ -248,6 +339,7 @@ describe('Ordering (e2e, seeded database)', () => {
 
     expect(cancelled.status).toBe('CANCELLED');
     expect(cancelled.closeReason).toBe('Changed my mind');
+    expect((await paymentOf(placed.order.id)).status).toBe('REFUNDED');
     await authorized('post', `/api/orders/${placed.order.id}/cancel`)
       .send({})
       .expect(409);

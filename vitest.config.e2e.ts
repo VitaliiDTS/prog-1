@@ -7,6 +7,10 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.e2e-spec.ts'],
-    env: { ORDER_AUTO_PROGRESS: 'false' },
+    env: {
+      ORDER_AUTO_PROGRESS: 'false',
+      MONOBANK_TOKEN: '',
+      PAYMENT_CHECK_SECONDS: '0',
+    },
   },
 });
