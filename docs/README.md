@@ -1,11 +1,12 @@
 # Leleka documentation
 
-Design notes for the course project. Every diagram is Mermaid, so GitHub renders it in the browser.
+Design notes for the course project. The class diagram of the whole system is an SVG; every other diagram is Mermaid, so GitHub renders it in the browser.
 
 | Document | What is inside |
 | --- | --- |
 | [use-cases.md](use-cases.md) | The actors, the use case diagram and three key scenarios |
 | [architecture.md](architecture.md) | The modular monolith, the layers inside a module and the rules a build step enforces |
+| [class-diagram.md](class-diagram.md) | The class diagram of the whole system, with the patterns in colour |
 | [patterns.md](patterns.md) | The nine GoF patterns: a class diagram per module, the problem each one solves and where it lives |
 | [sequences.md](sequences.md) | Checkout, the refund and live tracking, step by step |
 | [database.md](database.md) | The ER diagram and the tables |

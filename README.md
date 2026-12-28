@@ -9,7 +9,7 @@ The project lives in two repositories:
 | **prog-1** (this one) | NestJS REST API, database, local infrastructure |
 | [prog-1-front](https://github.com/VitaliiDTS/prog-1-front) | Next.js web app |
 
-The design notes — use cases, architecture, the nine GoF patterns, the sequence and ER diagrams, GRASP and SOLID, and the screenshots — are in [docs/](docs).
+The design notes — use cases, architecture, the class diagram of the whole system, the nine GoF patterns, the sequence and ER diagrams, GRASP and SOLID, and the screenshots — are in [docs/](docs).
 
 ## Tech stack
 
