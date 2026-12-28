@@ -1,6 +1,8 @@
 import { Clock } from '../common/clock.js';
 import { Money } from '../common/money.js';
-import { PaymentGateway, PaymentResult } from '../payment/payment.gateway.js';
+import type { Payment } from '../payment/payment.repository.js';
+import type { PaymentService, Settlement } from '../payment/payment.service.js';
+import type { Attempt, PaymentWatcher } from '../payment/payment-watcher.js';
 import { LoyaltyAccount } from './domain/loyalty-account.js';
 import { LoyaltyService } from './loyalty.service.js';
 import {
@@ -17,22 +19,31 @@ class FakeClock extends Clock {
   }
 }
 
-class FakeBank extends PaymentGateway {
-  readonly provider = 'fake-bank';
-  readonly charged: Money[] = [];
+class FakePayments {
+  status: 'PENDING' | 'CHARGED' | 'FAILED' | null = null;
+  settled = false;
+  readonly opened: { purpose: string; amount: Money }[] = [];
 
-  async charge(
-    _reference: string,
-    amount: Money,
-    approve: boolean,
-  ): Promise<PaymentResult> {
-    this.charged.push(amount);
-    return approve
-      ? PaymentResult.approved('tx-1')
-      : PaymentResult.declined('Not enough money on the card');
+  async open(order: { purpose: string; amount: Money }): Promise<string> {
+    this.opened.push(order);
+    this.status = 'PENDING';
+    this.settled = false;
+    return 'https://bank.test/plus';
   }
 
-  async refund(): Promise<void> {}
+  async settle(): Promise<Settlement> {
+    const changed = !this.settled && this.status !== 'PENDING';
+    this.settled ||= changed;
+    return {
+      payment:
+        this.status === null ? null : ({ status: this.status } as Payment),
+      changed: this.status !== null && changed,
+    };
+  }
+
+  async awaitingWithoutOrder(): Promise<string[]> {
+    return this.status === 'PENDING' ? ['ann'] : [];
+  }
 }
 
 class FakeAccounts extends LoyaltyRepository {
@@ -77,6 +88,12 @@ class FakeAccounts extends LoyaltyRepository {
     );
   }
 
+  async balanceOf(orderId: string): Promise<number> {
+    return this.entries
+      .filter((entry) => entry.orderId === orderId)
+      .reduce((sum, entry) => sum + entry.points, 0);
+  }
+
   private account(userId: string): LoyaltyAccount {
     return new LoyaltyAccount({
       userId,
@@ -90,15 +107,24 @@ class FakeAccounts extends LoyaltyRepository {
 describe('LoyaltyService', () => {
   const ann = 'ann';
   let accounts: FakeAccounts;
-  let bank: FakeBank;
+  let payments: FakePayments;
+  let watched: Map<string, Attempt>;
   let clock: FakeClock;
   let service: LoyaltyService;
 
   beforeEach(() => {
     accounts = new FakeAccounts();
-    bank = new FakeBank();
+    payments = new FakePayments();
+    watched = new Map();
     clock = new FakeClock();
-    service = new LoyaltyService(accounts, bank, clock);
+    service = new LoyaltyService(
+      accounts,
+      payments as unknown as PaymentService,
+      {
+        watch: (key: string, attempt: Attempt) => watched.set(key, attempt),
+      } as unknown as PaymentWatcher,
+      clock,
+    );
   });
 
   it('gives an empty account to a customer who has never ordered', async () => {
@@ -143,6 +169,28 @@ describe('LoyaltyService', () => {
     expect(accounts.points).toBe(50);
   });
 
+  it('gives the points back only once', async () => {
+    await service.award(ann, 'order-1', Money.parse('500'));
+    await service.spend(ann, 'order-2', 30);
+
+    await service.refund(ann, 'order-2');
+    await service.refund(ann, 'order-2');
+
+    expect(accounts.points).toBe(50);
+  });
+
+  it('finds the spent points behind a long history', async () => {
+    await service.award(ann, 'order-0', Money.parse('500'));
+    await service.spend(ann, 'order-old', 30);
+    for (let n = 1; n <= 25; n += 1) {
+      await service.award(ann, `order-${n}`, Money.parse('10'));
+    }
+
+    await service.refund(ann, 'order-old');
+
+    expect(accounts.points).toBe(75);
+  });
+
   it('ignores a refund for an order that spent nothing', async () => {
     await service.award(ann, 'order-1', Money.parse('500'));
 
@@ -151,28 +199,59 @@ describe('LoyaltyService', () => {
     expect(accounts.points).toBe(50);
   });
 
-  it('sells Leleka Plus through the bank', async () => {
-    const bought = await service.buyPlus(ann, true);
+  it('sells Leleka Plus once the bank has the money', async () => {
+    const url = await service.openPlus(ann);
 
-    expect(bought.bought).toBe(true);
-    expect(bank.charged[0]).toEqual(Money.parse('199'));
-    expect((await service.statusFor(ann)).plus).toBe(true);
-    expect(bought.plusUntil).toBe(
-      new Date('2027-01-20T10:00:00Z').toISOString(),
-    );
+    expect(url).toBe('https://bank.test/plus');
+    expect(payments.opened).toEqual([
+      {
+        customerId: ann,
+        orderId: null,
+        purpose: 'Leleka Plus for 30 days',
+        amount: Money.parse('199'),
+      },
+    ]);
+    expect((await service.statusFor(ann)).plus).toBe(false);
+
+    payments.status = 'CHARGED';
+    const view = await service.checkPlus(ann);
+    await service.checkPlus(ann);
+
+    expect(view.plus).toBe(true);
+    expect(accounts.plusUntil).toEqual(new Date('2027-01-20T10:00:00Z'));
   });
 
-  it('keeps the card when the bank declines', async () => {
-    const bought = await service.buyPlus(ann, false);
+  it('keeps watching a payment after the customer closed the page', async () => {
+    await service.openPlus(ann);
+    const [attempt] = watched.values();
 
-    expect(bought.bought).toBe(false);
-    expect(bought.message).toBe('Not enough money on the card');
-    expect((await service.statusFor(ann)).plus).toBe(false);
+    expect(await attempt()).toBe(false);
+
+    payments.status = 'CHARGED';
+    expect(await attempt()).toBe(true);
+    expect((await service.statusFor(ann)).plus).toBe(true);
+  });
+
+  it('goes back to unfinished payments after a restart', async () => {
+    payments.status = 'PENDING';
+
+    await service.onModuleInit();
+
+    expect([...watched.keys()]).toEqual(['Leleka Plus of ann']);
+  });
+
+  it('sells nothing when the bank declines', async () => {
+    await service.openPlus(ann);
+    payments.status = 'FAILED';
+
+    expect((await service.checkPlus(ann)).plus).toBe(false);
   });
 
   it('shows the balance, the card and the history', async () => {
     await service.award(ann, 'order-1', Money.parse('300'));
-    await service.buyPlus(ann, true);
+    await service.openPlus(ann);
+    payments.status = 'CHARGED';
+    await service.checkPlus(ann);
 
     const view = await service.view(ann);
 

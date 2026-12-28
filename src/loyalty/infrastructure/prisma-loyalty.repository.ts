@@ -93,6 +93,14 @@ export class PrismaLoyaltyRepository extends LoyaltyRepository {
     });
     return found !== null;
   }
+
+  async balanceOf(orderId: string): Promise<number> {
+    const { _sum } = await this.prisma.loyaltyEntry.aggregate({
+      where: { orderId },
+      _sum: { points: true },
+    });
+    return _sum.points ?? 0;
+  }
 }
 
 function toAccount(row: AccountRow): LoyaltyAccount {

@@ -1,8 +1,6 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { type AuthUser, CurrentUser } from '../common/auth.js';
-import type { LoyaltyDto, PlusPurchaseDto } from './loyalty.dto.js';
-import { buyPlusSchema } from './loyalty.schemas.js';
-import type { BuyPlusBody } from './loyalty.schemas.js';
+import type { LoyaltyDto, PlusPaymentDto } from './loyalty.dto.js';
 import { LoyaltyService } from './loyalty.service.js';
 
 @Controller()
@@ -15,10 +13,14 @@ export class LoyaltyController {
   }
 
   @Post('loyalty/plus')
-  buyPlus(
-    @CurrentUser() user: AuthUser,
-    @Body({ schema: buyPlusSchema }) body: BuyPlusBody,
-  ): Promise<PlusPurchaseDto> {
-    return this.loyalty.buyPlus(user.id, body.approved);
+  @HttpCode(HttpStatus.OK)
+  async buyPlus(@CurrentUser() user: AuthUser): Promise<PlusPaymentDto> {
+    return { url: await this.loyalty.openPlus(user.id) };
+  }
+
+  @Post('loyalty/plus/check')
+  @HttpCode(HttpStatus.OK)
+  checkPlus(@CurrentUser() user: AuthUser): Promise<LoyaltyDto> {
+    return this.loyalty.checkPlus(user.id);
   }
 }

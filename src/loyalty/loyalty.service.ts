@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { Clock } from '../common/clock.js';
 import type { Money } from '../common/money.js';
-import { PaymentGateway } from '../payment/payment.gateway.js';
+import { PaymentService } from '../payment/payment.service.js';
+import { PaymentWatcher } from '../payment/payment-watcher.js';
 import { LoyaltyAccount } from './domain/loyalty-account.js';
 import {
   MAX_POINTS_SHARE,
@@ -11,23 +12,31 @@ import {
   REGULAR_AFTER_ORDERS,
   REGULAR_DISCOUNT_PERCENT,
 } from './domain/loyalty-rules.js';
-import type { LoyaltyDto, PlusPurchaseDto } from './loyalty.dto.js';
+import type { LoyaltyDto } from './loyalty.dto.js';
 import { LoyaltyRepository } from './loyalty.repository.js';
 import type { LoyaltyStatus } from './loyalty.status.js';
 
 const HISTORY_SIZE = 20;
 const EARNED = 'Points for a delivered order';
 const SPENT = 'Points spent on an order';
+const RETURNED = 'Points back from a cancelled order';
 
 @Injectable()
-export class LoyaltyService {
+export class LoyaltyService implements OnModuleInit {
   private readonly logger = new Logger(LoyaltyService.name);
 
   constructor(
     private readonly accounts: LoyaltyRepository,
-    private readonly bank: PaymentGateway,
+    private readonly payments: PaymentService,
+    private readonly watcher: PaymentWatcher,
     private readonly clock: Clock,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    for (const userId of await this.payments.awaitingWithoutOrder()) {
+      this.awaitPlus(userId);
+    }
+  }
 
   async statusFor(userId: string): Promise<LoyaltyStatus> {
     const account = await this.account(userId);
@@ -104,49 +113,54 @@ export class LoyaltyService {
   }
 
   async refund(userId: string, orderId: string): Promise<void> {
-    const spent = (await this.accounts.history(userId, HISTORY_SIZE)).find(
-      (entry) => entry.orderId === orderId && entry.points < 0,
-    );
-    if (spent === undefined) {
+    const balance = await this.accounts.balanceOf(orderId);
+    if (balance >= 0) {
       return;
     }
     await this.accounts.changePoints({
       userId,
       orderId,
-      points: -spent.points,
-      reason: 'Points back from a cancelled order',
+      points: -balance,
+      reason: RETURNED,
       at: this.clock.now(),
     });
   }
 
-  async buyPlus(userId: string, approved: boolean): Promise<PlusPurchaseDto> {
-    const now = this.clock.now();
-    const account = await this.account(userId);
-    const result = await this.bank.charge(
-      `plus-${userId}-${now.getTime()}`,
-      PLUS_PRICE,
-      approved,
+  async openPlus(userId: string): Promise<string> {
+    await this.settlePlus(userId);
+    const url = await this.payments.open({
+      customerId: userId,
+      orderId: null,
+      purpose: `Leleka Plus for ${PLUS_DAYS} days`,
+      amount: PLUS_PRICE,
+    });
+    this.awaitPlus(userId);
+    return url;
+  }
+
+  async checkPlus(userId: string): Promise<LoyaltyDto> {
+    await this.settlePlus(userId);
+    return this.view(userId);
+  }
+
+  private awaitPlus(userId: string): void {
+    this.watcher.watch(`Leleka Plus of ${userId}`, () =>
+      this.settlePlus(userId),
     );
-    if (!result.approved) {
-      return {
-        bought: false,
-        message: result.declineReason ?? 'The bank declined the payment',
-        plusUntil: account.hasPlus(now)
-          ? (account.plusUntil?.toISOString() ?? null)
-          : null,
-      };
+  }
+
+  private async settlePlus(userId: string): Promise<boolean> {
+    const { payment, changed } = await this.payments.settle({
+      customerId: userId,
+      orderId: null,
+    });
+    if (changed && payment?.status === 'CHARGED') {
+      const now = this.clock.now();
+      const account = await this.account(userId);
+      await this.accounts.extendPlus(userId, account.plusRenewedAt(now), now);
+      this.logger.log(`Leleka Plus bought by ${userId}`);
     }
-    const renewed = await this.accounts.extendPlus(
-      userId,
-      account.plusRenewedAt(now),
-      now,
-    );
-    this.logger.log(`Leleka Plus bought by ${userId}`);
-    return {
-      bought: true,
-      message: 'Leleka Plus is yours. Standard delivery is free.',
-      plusUntil: renewed.plusUntil?.toISOString() ?? null,
-    };
+    return payment?.status !== 'PENDING';
   }
 
   private async account(userId: string): Promise<LoyaltyAccount> {

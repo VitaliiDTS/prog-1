@@ -32,4 +32,6 @@ export abstract class LoyaltyRepository {
   abstract history(userId: string, limit: number): Promise<LoyaltyEntry[]>;
 
   abstract hasEntryFor(orderId: string, reason: string): Promise<boolean>;
+
+  abstract balanceOf(orderId: string): Promise<number>;
 }

@@ -21,8 +21,6 @@ export interface LoyaltyDto {
   history: LoyaltyEntryDto[];
 }
 
-export interface PlusPurchaseDto {
-  bought: boolean;
-  message: string;
-  plusUntil: string | null;
+export interface PlusPaymentDto {
+  url: string;
 }
