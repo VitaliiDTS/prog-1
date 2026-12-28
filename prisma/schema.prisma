@@ -45,7 +45,9 @@ enum PaymentMethod {
 }
 
 enum PaymentStatus {
+  PENDING
   CHARGED
+  FAILED
   REFUNDED
   CASH
 
@@ -164,6 +166,7 @@ model User {
   favorites     Favorite[]
   loyalty       LoyaltyAccount?
   reviews       Review[]
+  payments      Payment[]
 
   @@map("users")
 }
@@ -283,16 +286,22 @@ model OrderAdjustment {
 
 model Payment {
   id          String        @id @default(uuid()) @db.Uuid
-  orderId     String        @map("order_id") @db.Uuid
+  customerId  String        @map("customer_id") @db.Uuid
+  orderId     String?       @map("order_id") @db.Uuid
+  purpose     String
   provider    String
   providerRef String        @map("provider_ref")
+  pageUrl     String?       @map("page_url")
   amount      Decimal       @db.Decimal(10, 2)
   status      PaymentStatus
+  failReason  String?       @map("fail_reason")
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  order       Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  customer    User          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  order       Order?        @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerRef])
   @@index([orderId])
+  @@index([customerId, createdAt(sort: Desc)])
   @@map("payments")
 }
 
