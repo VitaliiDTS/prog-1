@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { restaurants as seeds } from '../prisma/catalog-data.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import type {
@@ -16,6 +17,8 @@ class HalfPastElevenInKyiv extends Clock {
     return new Date('2026-12-15T09:30:00Z');
   }
 }
+
+const seeded = new Set(seeds.map((seed) => seed.name));
 
 const lvivPolytechnic = '?lat=49.8355&lng=24.0143';
 
@@ -42,8 +45,10 @@ describe('Catalog (e2e, seeded database)', () => {
   const get = (path: string) => request(app.getHttpServer()).get(path);
 
   const listRestaurants = async (query = '') =>
-    (await get(`/api/restaurants${query}`).expect(200))
-      .body as RestaurantSummaryDto[];
+    (
+      (await get(`/api/restaurants${query}`).expect(200))
+        .body as RestaurantSummaryDto[]
+    ).filter((restaurant) => seeded.has(restaurant.name));
 
   const names = (restaurants: RestaurantSummaryDto[]) =>
     restaurants.map((restaurant) => restaurant.name);

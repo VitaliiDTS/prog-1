@@ -88,17 +88,17 @@ describe('Admin (e2e, seeded database)', () => {
     const list = (
       await request(app.getHttpServer()).get('/api/restaurants').expect(200)
     ).body as RestaurantSummaryDto[];
-    const open = async (named: boolean) => {
-      const found = list.find(({ name }) => name.includes('Puzata') === named);
+    const open = async (wanted: string) => {
+      const found = list.find(({ name }) => name === wanted);
       return (
         await request(app.getHttpServer())
           .get(`/api/restaurants/${found?.id}`)
           .expect(200)
       ).body as RestaurantDetailDto;
     };
-    restaurant = await open(true);
+    restaurant = await open('Puzata Khata');
     dish = restaurant.menu.flatMap((section) => section.components)[0];
-    managed = await open(false);
+    managed = await open('Epic Cheeseburger Cafe');
     managedDish = managed.menu.flatMap((section) => section.components)[0];
 
     const placed = (
