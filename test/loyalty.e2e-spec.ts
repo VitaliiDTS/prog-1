@@ -22,12 +22,17 @@ import type {
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 class NoonInKyiv extends Clock {
+  minutesLater = 0;
+
   now(): Date {
-    return new Date('2026-12-15T10:00:00Z');
+    return new Date(
+      Date.parse('2026-12-15T10:00:00Z') + this.minutesLater * 60_000,
+    );
   }
 }
 
 describe('Loyalty (e2e, seeded database)', () => {
+  const clock = new NoonInKyiv();
   let app: INestApplication;
   let prisma: PrismaService;
   let token: string;
@@ -44,7 +49,7 @@ describe('Loyalty (e2e, seeded database)', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(Clock)
-      .useValue(new NoonInKyiv())
+      .useValue(clock)
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -196,6 +201,7 @@ describe('Loyalty (e2e, seeded database)', () => {
     };
 
     expect((await buyPlus(false)).plus).toBe(false);
+    clock.minutesLater = 1;
     expect((await buyPlus(true)).plus).toBe(true);
     const payments = await prisma.payment.findMany({
       where: { customerId, orderId: null },

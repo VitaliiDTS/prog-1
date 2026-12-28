@@ -18,7 +18,7 @@ import { OrderRepository, type OrderView } from '../order.repository.js';
 const withDetails = {
   lines: { orderBy: { position: 'asc' } },
   adjustments: { orderBy: { position: 'asc' } },
-  history: { orderBy: { at: 'asc' } },
+  history: { orderBy: [{ at: 'asc' }, { status: 'asc' }] },
   payments: true,
   restaurant: { select: { name: true, avgPrepMinutes: true } },
 } satisfies Prisma.OrderInclude;
