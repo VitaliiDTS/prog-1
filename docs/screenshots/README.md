@@ -24,10 +24,12 @@ Taken from the running app at 1280 px against the seeded local database, except 
 | `18-loyalty.jpg` | Points, the regular-customer status, Leleka Plus and the ledger |
 | `19-courier-on-the-map.jpg` | The courier moving along the route (the green marker) |
 | `20-admin-board.jpg` | The admin board with a live order and the steps it can take |
-| `21-admin-restaurants.jpg` | Pausing a restaurant and changing its hours |
-| `22-admin-menu.jpg` | Dish availability |
+| `21-admin-restaurants.jpg` | The restaurants: adding one, pausing, changing the hours |
+| `22-admin-menu.jpg` | A menu: sections, dishes, combos, availability |
 | `23-sign-in.jpg` | Sign in |
 | `24-database.jpg` | `psql`: the tables, a few orders, their adjustments and a review |
 | `25-checks.jpg` | The result lines of a full run of the checks on 28 December 2026 |
 | `26-monobank.jpg` | The payment page of monobank in test mode |
 | `27-unpaid-order.jpg` | An order that waits for its payment |
+| `28-admin-restaurant-details.jpg` | The form of a restaurant: address, cuisines, price level |
+| `29-admin-combo.jpg` | A combo meal built from dishes, with the price it gets (Composite) |
