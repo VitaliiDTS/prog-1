@@ -68,7 +68,7 @@ To run the web app as well, follow the README in [prog-1-front](https://github.c
 | `npm run db:deploy` | Applies migrations to the database |
 | `npm run db:migrate` | Creates a migration after a schema change |
 | `npm run db:check` | Fails if the migrations and `schema.prisma` disagree |
-| `npm run db:seed` | Fills the catalog with nine real restaurants in Lviv and creates the admin |
+| `npm run db:seed` | Adds fifteen real restaurants in Lviv and the admin. Safe to run again: a restaurant that is already there is kept with its orders and only gets the photos it is missing |
 | `npm run db:studio` | Opens Prisma Studio |
 
 CI runs the same checks (`.github/workflows/ci.yml`).
@@ -81,8 +81,8 @@ All routes start with `/api`.
 | --- | --- | --- |
 | GET | `/health` | Health check |
 | GET | `/cuisines` | Cuisines for the catalog filter |
-| GET | `/restaurants` | Restaurants with `opensAt`, `closesAt` and `isOpen` (open right now, Kyiv time). Filters: `cuisine` (slug), `priceLevel` (1–3), `q` (name). With `lat` and `lng` each restaurant gets a delivery estimate with `etaMinutes` and `fee`, and `maxEta` and `sort=eta` become available |
-| GET | `/restaurants/:id` | A restaurant with its menu. Dishes have `weightGrams`; combo prices and weights come from the Composite. Accepts `lat` and `lng` |
+| GET | `/restaurants` | Restaurants with `opensAt`, `closesAt` and `isOpen` (open right now, Kyiv time). `photo` is the name of a picture in the web app, or null. Filters: `cuisine` (slug), `priceLevel` (1–3), `q` (name). With `lat` and `lng` each restaurant gets a delivery estimate with `etaMinutes` and `fee`, and `maxEta` and `sort=eta` become available |
+| GET | `/restaurants/:id` | A restaurant with its menu. Dishes have `weightGrams` and `photo`; combo prices and weights come from the Composite. Accepts `lat` and `lng` |
 | POST | `/auth/register` | Creates a customer account. Body: `email`, `password` (8–128 characters), `name`, optional `phone`. Returns a session |
 | POST | `/auth/login` | Body: `email`, `password`. Returns a session |
 | GET | `/auth/me` | The signed-in user |
@@ -90,12 +90,12 @@ All routes start with `/api`.
 | GET | `/users` | All users, admins only |
 | GET | `/admin/orders` | Admin: the 50 newest orders |
 | POST | `/admin/orders/:id/status` | Admin: moves an order on. Body: `status`, `reason` |
-| POST | `/admin/restaurants` | Admin: adds a restaurant, paused until its menu is ready. Body: `name`, `description`, `address` with `lat` and `lng`, `cuisines` (slugs), `priceLevel`, `minOrder`, `deliveryRadiusKm`, `avgPrepMinutes`, `opensAt`, `closesAt`. Returns `{ id }` |
+| POST | `/admin/restaurants` | Admin: adds a restaurant, paused until its menu is ready. Body: `name`, `description`, `address` with `lat` and `lng`, `cuisines` (slugs), `priceLevel`, `minOrder`, `deliveryRadiusKm`, `avgPrepMinutes`, `opensAt`, `closesAt` and optionally `photo`. Returns `{ id }` |
 | PATCH | `/admin/restaurants/:id` | Admin: changes any of these fields, and `isOpen` to pause a restaurant or take orders again |
 | DELETE | `/admin/restaurants/:id` | Admin: deletes a restaurant with its menu. 409 when it has orders |
 | POST | `/admin/restaurants/:id/sections` | Admin: adds a menu section. Body: `name`. Returns `{ id }` |
 | PATCH, DELETE | `/admin/sections/:id` | Admin: renames a section, or deletes an empty one |
-| POST | `/admin/restaurants/:id/dishes` | Admin: adds to the menu. Body: `sectionId`, `name`, `description`, then `type: "ITEM"` with `price` and `weightGrams`, or `type: "COMBO"` with `discountPercent` and `parts` (`componentId`, `quantity`). Returns `{ id }` |
+| POST | `/admin/restaurants/:id/dishes` | Admin: adds to the menu. Body: `sectionId`, `name`, `description`, then `type: "ITEM"` with `price` and `weightGrams`, or `type: "COMBO"` with `discountPercent` and `parts` (`componentId`, `quantity`), and optionally `photo`. Returns `{ id }` |
 | PATCH | `/admin/dishes/:id` | Admin: changes a dish or a combo, and `available` to put it on or off the menu |
 | DELETE | `/admin/dishes/:id` | Admin: deletes a dish. 409 when a combo includes it |
 | GET | `/restaurants/:id/reviews` | The rating and the last 20 reviews of a restaurant |
@@ -231,7 +231,13 @@ Address search goes through the backend, never from the browser: `GET /api/place
 
 ### Catalog data
 
-The seed holds nine real places in central Lviv. Dishes and prices come from their public menus on Glovo, Bolt Food and their own sites, some from the same chain in other cities, so they can differ from today's prices in Lviv. Coordinates and some opening hours are approximate. The "Leleka sets" are combos invented for the demo. The data is for this course project only.
+The seed holds fifteen real places in central Lviv. The data is for this course project only and can differ from what the restaurants offer today.
+
+- Nine places came first. Their dishes and prices come from their public menus on Glovo, Bolt Food and their own sites, some from the same chain in other cities. Their coordinates and some of their opening hours are approximate.
+- Khinkalnia, Na Mangal Kebab House, RAMEN MO, Tretie Mistse, Ayda and Avocado came later. Their dishes, prices and weights come only from their own sites, as published in December 2026. Their coordinates and opening hours come from OpenStreetMap, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+- The descriptions are written for this project, and the "Leleka sets" are combos invented for the demo.
+
+`photo` holds the name of a picture, such as `greek-salad`. The files and their authors live in the [web app](https://github.com/VitaliiDTS/prog-1-front#design); the API only checks that the name is lower-case words joined by dashes. The photos show similar food, not the dishes of these restaurants.
 
 ### Authentication
 

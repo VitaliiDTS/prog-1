@@ -34,7 +34,7 @@
 
 `RoutingService` is itself a `Router`: it asks OSRM and falls back to the straight line. The payment gateway is chosen by a factory, because it depends on whether there is a bank token.
 
-The unit tests bind their own fakes instead, which is why 306 of them run with no database at all.
+The unit tests bind their own fakes instead, which is why 307 of them run with no database at all.
 
 ## What was deliberately left simple
 

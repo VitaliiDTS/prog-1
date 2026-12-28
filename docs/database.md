@@ -47,6 +47,7 @@ erDiagram
     bool is_open
     smallint opens_minute
     smallint closes_minute
+    text photo
   }
   menu_components {
     uuid id PK
@@ -58,6 +59,7 @@ erDiagram
     int weight_grams
     smallint discount_percent
     bool available
+    text photo
   }
   combo_components {
     uuid combo_id FK
@@ -147,7 +149,7 @@ erDiagram
  public | orders               | the orders
  public | payments             | every payment: for an order, or for Leleka Plus when order_id is null
  public | restaurant_cuisines  | restaurants to cuisines
- public | restaurants          | the nine real Lviv restaurants
+ public | restaurants          | the restaurants, fifteen real ones from the seed
  public | reviews              | one per delivered order
  public | users                | customers, couriers, admins
 ```
@@ -156,8 +158,8 @@ erDiagram
 
 | Table | Constraint | Why |
 | --- | --- | --- |
-| `restaurants` | `price_level BETWEEN 1 AND 3`, `min_order >= 0`, `delivery_radius_km > 0`, `opens_minute`/`closes_minute` in 0–1439 | A restaurant that cannot be priced should not exist |
-| `menu_components` | a dish must have a price, a combo must not have one; only a combo has a discount; `discount_percent` 0–100 | Composite stays consistent |
+| `restaurants` | `price_level BETWEEN 1 AND 3`, `min_order >= 0`, `delivery_radius_km > 0`, `opens_minute`/`closes_minute` in 0–1439; `photo` is lower-case words joined by dashes | A restaurant that cannot be priced should not exist, and a photo is a name, never a path or a link |
+| `menu_components` | a dish must have a price, a combo must not have one; only a combo has a discount; `discount_percent` 0–100; `photo` as above | Composite stays consistent |
 | `combo_components` | `qty > 0`, a combo is never its own part | A combo cannot contain itself directly |
 | `orders` | `total >= 0`, `eta_minutes > 0`, no address exactly when the order is a pickup | No negative total, and nowhere to deliver a pickup to |
 | `order_lines` | `quantity > 0`, `unit_price >= 0` | The upper limit of 20 is checked by the API |
@@ -171,4 +173,6 @@ erDiagram
 
 ## The seed
 
-`npm run db:seed` writes the nine real Lviv restaurants with their menus and combo meals, the cuisines and an admin from `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`. It writes no orders, no points and no reviews, so a fresh database starts without them.
+`npm run db:seed` writes fifteen real Lviv restaurants with their menus, combo meals and photo names, the cuisines and an admin from `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`. It writes no orders, no points and no reviews, so a fresh database starts without them.
+
+It deletes nothing, so it can run again on a database that is in use. A restaurant is recognised by its name: one that is already there keeps its menu, its prices and its orders, and only gets the photos it is missing.
