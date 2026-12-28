@@ -8,6 +8,8 @@ export const envSchema = z.object({
   JWT_TTL_SECONDS: z.coerce.number().int().positive().default(86_400),
   ORDER_AUTO_PROGRESS: z.stringbool().default(true),
   ORDER_MINUTE_SECONDS: z.coerce.number().positive().default(2),
+  MONOBANK_TOKEN: z.string().trim().default(''),
+  PAYMENT_CHECK_SECONDS: z.coerce.number().nonnegative().default(5),
   OSRM_URL: z.string().default(''),
   NOMINATIM_URL: z
     .string()
