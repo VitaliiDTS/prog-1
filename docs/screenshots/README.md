@@ -28,6 +28,6 @@ Taken from the running app at 1280 px against the seeded local database, except 
 | `22-admin-menu.jpg` | Dish availability |
 | `23-sign-in.jpg` | Sign in |
 | `24-database.jpg` | `psql`: the tables, a few orders, their adjustments and a review |
-| `25-checks.jpg` | The checks that guard the repository, all green |
+| `25-checks.jpg` | The result lines of a full run of the checks on 28 December 2026 |
 | `26-monobank.jpg` | The payment page of monobank in test mode |
 | `27-unpaid-order.jpg` | An order that waits for its payment |

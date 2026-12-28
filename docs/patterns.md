@@ -51,7 +51,7 @@ classDiagram
   style ComboMeal fill:#a8e6e0
 ```
 
-A combo's price is its own if it has one, otherwise the sum of its parts minus the discount; it is available only when every part is. The ordering module never asks what kind of component it is holding.
+A combo has no price of its own: it is the sum of its parts minus the discount. It is available only when every part is. The ordering module never asks what kind of component it is holding.
 
 ## ordering: Facade, Builder, State, Strategy, Decorator
 
@@ -76,9 +76,11 @@ classDiagram
     +cancel(role, reason, at)
   }
   class OrderBuilder {
-    +customer(id)
-    +from(restaurant)
-    +line(...)
+    +customer(customerId)
+    +restaurant(restaurantId)
+    +addLine(line)
+    +deliverTo(address)
+    +quote(price, etaMinutes)
     +build() Order
   }
   class OrderState {
@@ -286,8 +288,9 @@ classDiagram
   class DeliveryService
   class OrderNotificationFactory {
     <<abstract>>
-    +notificationFor(event) Notification
-    #createNotification(event)*
+    +status*
+    +create(event)* Notification
+    #notification(event, title, body) Notification
   }
   class OrderPlaced
   class OrderDelivering
@@ -320,7 +323,7 @@ classDiagram
 
 **Observer.** `DomainEvents` is the subject: `on(type, handler)` subscribes, `publish(event)` calls every subscriber and logs the ones that throw instead of failing the request. Six subscribers listen to the same status change and know nothing about each other: when an order is cancelled, one writes the message, one gives the points back, one returns the money and one tells the open order page.
 
-**Factory Method.** `OrderNotificationFactory.notificationFor(...)` is the template: it fills the common fields and asks the abstract `createNotification` for the title and the text. Each status has its own subclass, so adding one is a new class and a line in the map, with nothing else to touch.
+**Factory Method.** `OrderNotificationFactory.create(event)` is the abstract factory method. Each status has its own subclass that decides the title and the text, and the shared `notification(...)` fills the common fields. `NotificationFactories` picks the subclass by status, so adding one is a new class and a line in the map, with nothing else to touch.
 
 ## loyalty and review
 

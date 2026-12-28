@@ -157,9 +157,10 @@ erDiagram
 | Table | Constraint | Why |
 | --- | --- | --- |
 | `restaurants` | `price_level BETWEEN 1 AND 3`, `min_order >= 0`, `delivery_radius_km > 0`, `opens_minute`/`closes_minute` in 0–1439 | A restaurant that cannot be priced should not exist |
-| `menu_components` | a dish has a price, a combo has parts; `discount_percent` 0–90 | Composite stays consistent |
-| `orders` | every amount `>= 0`, `eta_minutes > 0` | No negative money |
-| `order_lines` | `quantity BETWEEN 1 AND 20` | The same limit the API checks |
+| `menu_components` | a dish must have a price, a combo must not have one; only a combo has a discount; `discount_percent` 0–100 | Composite stays consistent |
+| `combo_components` | `qty > 0`, a combo is never its own part | A combo cannot contain itself directly |
+| `orders` | `total >= 0`, `eta_minutes > 0`, no address exactly when the order is a pickup | No negative total, and nowhere to deliver a pickup to |
+| `order_lines` | `quantity > 0`, `unit_price >= 0` | The upper limit of 20 is checked by the API |
 | `order_adjustments` | `amount > 0`, `label` not empty, unique `(order_id, position)` | A discount line always says what it is |
 | `loyalty_accounts` | `points >= 0`, `delivered_orders >= 0` | Points can never go negative, whatever happens in code |
 | `loyalty_entries` | `points <> 0`, `reason` not empty | Every ledger row means something |
@@ -170,4 +171,4 @@ erDiagram
 
 ## The seed
 
-`npm run db:seed` writes the nine real Lviv restaurants with their menus and combo meals, the cuisines and an admin from `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`. It writes no orders, no points and no reviews: everything in those tables came from using the app.
+`npm run db:seed` writes the nine real Lviv restaurants with their menus and combo meals, the cuisines and an admin from `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`. It writes no orders, no points and no reviews, so a fresh database starts without them.
