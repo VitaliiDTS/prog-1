@@ -55,6 +55,7 @@ flowchart TD
 *.facade.ts         one entry point over several subsystems (ordering only)
 domain/             entities, value objects, the patterns — no NestJS, no Prisma
 *.repository.ts     an abstract class: the port the domain is given
+*.editor.ts         the writing half of that port (catalog only)
 infrastructure/     the Prisma repositories and the HTTP adapters
 ```
 
@@ -70,7 +71,7 @@ A controller never touches a repository directly, and `domain/` never imports a 
 - **generated client** — the Prisma client is only for `prisma/` and `*/infrastructure/`;
 - **no circular** — no cycles anywhere.
 
-`npm run depcruise` fails the build on a violation, and CI runs it on every push. At the time of writing: 201 modules, 797 dependencies, no violations.
+`npm run depcruise` fails the build on a violation, and CI runs it on every push. At the time of writing: 208 modules, 832 dependencies, no violations.
 
 ## How a module talks to another one
 

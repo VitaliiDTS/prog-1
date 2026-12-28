@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Guest | anybody with the link | Browses restaurants, menus and reviews, filters and searches, picks a delivery address, fills a cart |
 | Customer | a signed-in guest | Everything a guest can do, plus checkout, payment, live tracking, notifications, favourites, repeat order, reviews, points and Leleka Plus |
-| Admin | the staff account | The board of every order and the steps it can take, opening hours, pausing a restaurant, dish availability, the people list |
+| Admin | the staff account | The board of every order and the steps it can take, adding and changing restaurants, menu sections, dishes and combo meals, opening hours, pausing a restaurant, dish availability, the people list |
 | The system | timers and the courier simulation | Moves a demo order on, rides the courier along the route, writes notifications |
 | Bank | monobank acquiring, or the built-in test bank when there is no token | Takes the card on its own page, says whether it was paid, returns the money |
 | OSRM and Nominatim | public OpenStreetMap services | The road route and the address search; the app answers without them |
@@ -43,6 +43,8 @@ flowchart LR
     UC16(Opening hours, pause a restaurant)
     UC17(Dish availability)
     UC18(See the people)
+    UC19(Add and change restaurants)
+    UC20(Build the menu: sections, dishes, combos)
   end
   B([Bank]):::ext
   M([OSRM, Nominatim]):::ext
@@ -67,12 +69,15 @@ flowchart LR
   A --- UC16
   A --- UC17
   A --- UC18
+  A --- UC19
+  A --- UC20
   S --- UC15
   S --- UC8
   UC7 --- B
   UC14 --- B
   UC5 --- M
   UC3 --- M
+  UC19 --- M
 
   classDef actor fill:#ffffff,stroke:#141b34,stroke-width:1px
   classDef ext fill:#fff2a8,stroke:#141b34,stroke-width:1px
@@ -99,3 +104,10 @@ flowchart LR
 1. The customer opens a delivered order and sees the review form.
 2. `POST /orders/:id/review` checks through `OrderingService.view` that the order is theirs, that it is `DELIVERED` and that it has no review yet — otherwise 409.
 3. The restaurant's average and count change at once, on the card and on the restaurant page, because the catalog aggregates the reviews table.
+
+## Add a restaurant
+
+1. The admin opens `/admin/restaurants/new`, fills the form and finds the address through `GET /places`, so the restaurant gets real coordinates for the delivery radius, the ETA and the courier.
+2. `POST /admin/restaurants` checks every field and the cuisines, and answers with the messages of the wrong fields next to them. The new restaurant is paused.
+3. The admin adds sections, then dishes, then combo meals from those dishes. `MenuAdminService` checks that the section and the parts belong to this restaurant and asks `ComboMeal.canContain` before a combo takes another component.
+4. The admin presses "Take orders" and customers can order.

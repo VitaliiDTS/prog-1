@@ -37,6 +37,8 @@ classDiagram
   }
   class ComboMeal {
     +parts
+    +add(component, quantity)
+    +canContain(component) boolean
     +fullPrice() Money
     +price() Money
     +isAvailable() boolean
@@ -52,6 +54,8 @@ classDiagram
 ```
 
 A combo has no price of its own: it is the sum of its parts minus the discount. It is available only when every part is. The ordering module never asks what kind of component it is holding.
+
+The tree must not have loops, so `add()` refuses a component for which `canContain()` is false: the combo itself, or anything that already includes it. The admin panel asks the same method before it saves a changed combo.
 
 ## ordering: Facade, Builder, State, Strategy, Decorator
 

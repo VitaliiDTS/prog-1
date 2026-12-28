@@ -90,8 +90,14 @@ All routes start with `/api`.
 | GET | `/users` | All users, admins only |
 | GET | `/admin/orders` | Admin: the 50 newest orders |
 | POST | `/admin/orders/:id/status` | Admin: moves an order on. Body: `status`, `reason` |
-| PATCH | `/admin/restaurants/:id` | Admin: opens or closes a restaurant and sets its hours |
-| PATCH | `/admin/dishes/:id` | Admin: puts a dish on or off the menu. Body: `available` |
+| POST | `/admin/restaurants` | Admin: adds a restaurant, paused until its menu is ready. Body: `name`, `description`, `address` with `lat` and `lng`, `cuisines` (slugs), `priceLevel`, `minOrder`, `deliveryRadiusKm`, `avgPrepMinutes`, `opensAt`, `closesAt`. Returns `{ id }` |
+| PATCH | `/admin/restaurants/:id` | Admin: changes any of these fields, and `isOpen` to pause a restaurant or take orders again |
+| DELETE | `/admin/restaurants/:id` | Admin: deletes a restaurant with its menu. 409 when it has orders |
+| POST | `/admin/restaurants/:id/sections` | Admin: adds a menu section. Body: `name`. Returns `{ id }` |
+| PATCH, DELETE | `/admin/sections/:id` | Admin: renames a section, or deletes an empty one |
+| POST | `/admin/restaurants/:id/dishes` | Admin: adds to the menu. Body: `sectionId`, `name`, `description`, then `type: "ITEM"` with `price` and `weightGrams`, or `type: "COMBO"` with `discountPercent` and `parts` (`componentId`, `quantity`). Returns `{ id }` |
+| PATCH | `/admin/dishes/:id` | Admin: changes a dish or a combo, and `available` to put it on or off the menu |
+| DELETE | `/admin/dishes/:id` | Admin: deletes a dish. 409 when a combo includes it |
 | GET | `/restaurants/:id/reviews` | The rating and the last 20 reviews of a restaurant |
 | GET | `/orders/:id/review` | `{ review }` for your own order, `null` when there is none |
 | POST | `/orders/:id/review` | Reviews your own delivered order. Body: `rating` 1–5, `text` |
@@ -158,7 +164,14 @@ The bank sends the customer back to `WEB_ORIGIN`, so it has to be the address th
 
 ### The admin side
 
-Everything under `/admin` is behind `@Roles('admin')`, checked by the same guard as the rest of the API, so the role is never taken from the browser. The board lists the newest orders and moves one on through the very same state classes the demo progression uses — a step the order cannot take gives 409. The catalog side opens or closes a restaurant, sets its hours and puts a dish on or off the menu. A restaurant answer carries both `acceptingOrders` (the switch the admin flips) and `isOpen` (that switch together with the hours right now). `GET /users` was already admin-only.
+Everything under `/admin` is behind `@Roles('admin')`, checked by the same guard as the rest of the API, so the role is never taken from the browser. The board lists the newest orders and moves one on through the very same state classes the demo progression uses — a step the order cannot take gives 409. The catalog side adds, changes and deletes restaurants, menu sections, dishes and combo meals. A restaurant answer carries both `acceptingOrders` (the switch the admin flips) and `isOpen` (that switch together with the hours right now). `GET /users` was already admin-only.
+
+A few rules keep the catalog sound:
+
+- A new restaurant starts paused, so nobody can order from an empty menu.
+- A combo takes only dishes of its own restaurant and can never contain itself, not even through another combo. It has no price field: the price follows its dishes.
+- What is still needed cannot be deleted: a restaurant with orders, a section with dishes, a dish inside a combo.
+- An order keeps its own copy of names and prices, so changing or deleting a dish leaves past orders as they were.
 
 ### Reviews
 
@@ -289,5 +302,5 @@ Inside a module: `*.controller.ts` → `*.service.ts` and facades → `domain/` 
 - [x] Order lifecycle and notifications
 - [x] **v0.6** Delivery and live tracking
 - [x] Customer account and loyalty
-- [ ] **v0.8** Admin panel
+- [x] **v0.8** Admin panel
 - [ ] **v1.0** Integration tests and API docs

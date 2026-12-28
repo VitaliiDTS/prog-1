@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Information Expert | `Order`, `ComboMeal`, `LoyaltyAccount` | The class that holds the data answers the question: `order.foodSubtotal()` sums its own lines, `ComboMeal.price()` knows its parts and its discount, `LoyaltyAccount.spendable(gross)` knows the balance and the cap |
 | Creator | `OrderBuilder`, `CheckoutFacade` | The builder creates the `Order` because it gathers everything the order needs; the facade creates the builder because it holds the request |
-| Controller | `OrderingController`, `AdminOrderController` | One thin HTTP layer per use case group: parse, call a service, map a DTO, nothing else |
+| Controller | `OrderingController`, `AdminOrderController`, `AdminCatalogController` | One thin HTTP layer per use case group: parse, call a service, map a DTO, nothing else |
 | Low Coupling | `DomainEvents` | Six subscribers react to a status change and the code that moves the order knows none of them |
 | High Cohesion | the module list | Each module owns one subject; `.dependency-cruiser.cjs` fails the build when something reaches outside it |
 | Polymorphism | `OrderState`, `DeliveryOption`, `PaymentStrategy`, `MenuComponent` | Behaviour that varies by type lives in the type, not in a `switch` |
@@ -22,7 +22,7 @@
 
 **Liskov.** Every `DeliveryOption` answers a fee, an ETA and a surcharge, including `Pickup` with its zero fee; every `OrderState` answers the full action list, refusing what it cannot do by throwing the same `IllegalOrderTransitionError` the base class throws. A subclass never narrows what the caller may ask.
 
-**Interface segregation.** The ports are small: `Router.route(from, to)`, `PaymentGateway` with four methods, `FavoriteRepository` with three methods. `ordering` is given `LoyaltyService` but only ever calls `statusFor`, `spend`, `refund` and `award`; the DTO it receives, `LoyaltyStatus`, has three fields and no behaviour.
+**Interface segregation.** The ports are small: `Router.route(from, to)`, `PaymentGateway` with four methods, `FavoriteRepository` with three methods. The catalog has two ports: `CatalogRepository` reads and `CatalogEditor` writes, so the services customers use cannot even see a method that changes a menu. `ordering` is given `LoyaltyService` but only ever calls `statusFor`, `spend`, `refund` and `award`; the DTO it receives, `LoyaltyStatus`, has three fields and no behaviour.
 
 **Dependency inversion.** The domain depends on abstract classes, the Nest module binds the implementation:
 
@@ -34,7 +34,7 @@
 
 `RoutingService` is itself a `Router`: it asks OSRM and falls back to the straight line. The payment gateway is chosen by a factory, because it depends on whether there is a bank token.
 
-The unit tests bind their own fakes instead, which is why 272 of them run with no database at all.
+The unit tests bind their own fakes instead, which is why 306 of them run with no database at all.
 
 ## What was deliberately left simple
 
