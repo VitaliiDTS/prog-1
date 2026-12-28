@@ -6,7 +6,6 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   CatalogRepository,
   type Cuisine,
-  type RestaurantChange,
   type RestaurantFilter,
   type RestaurantWithMenu,
 } from '../catalog.repository.js';
@@ -88,25 +87,6 @@ export class PrismaCatalogRepository extends CatalogRepository {
       restaurant: toRestaurant(row),
       menu: toMenu(row.sections, components),
     };
-  }
-
-  async updateRestaurant(
-    id: string,
-    change: RestaurantChange,
-  ): Promise<boolean> {
-    const changed = await this.prisma.restaurant.updateMany({
-      where: { id },
-      data: change,
-    });
-    return changed.count > 0;
-  }
-
-  async setComponentAvailable(id: string, available: boolean): Promise<boolean> {
-    const changed = await this.prisma.menuComponent.updateMany({
-      where: { id },
-      data: { available },
-    });
-    return changed.count > 0;
   }
 
   async findRatings(ids: readonly string[]): Promise<Map<string, Rating>> {

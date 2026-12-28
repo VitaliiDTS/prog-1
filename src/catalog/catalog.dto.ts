@@ -1,3 +1,7 @@
+export interface CreatedDto {
+  id: string;
+}
+
 export interface CuisineDto {
   id: string;
   name: string;
@@ -71,5 +75,6 @@ export interface MenuSectionDto {
 }
 
 export interface RestaurantDetailDto extends RestaurantSummaryDto {
+  deliveryRadiusKm: number;
   menu: MenuSectionDto[];
 }

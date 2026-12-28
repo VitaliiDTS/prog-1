@@ -51,6 +51,7 @@ export function toRestaurantDetail(
 ): RestaurantDetailDto {
   return {
     ...toRestaurantSummary(restaurant, estimate, minuteOfDay, rating),
+    deliveryRadiusKm: restaurant.deliveryRadiusKm,
     menu: menu.map(toMenuSection),
   };
 }

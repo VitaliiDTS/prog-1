@@ -62,14 +62,6 @@ class InMemoryCatalog extends CatalogRepository {
   async findRatings(): Promise<Map<string, Rating>> {
     return this.ratings;
   }
-
-  async updateRestaurant(): Promise<boolean> {
-    return true;
-  }
-
-  async setComponentAvailable(): Promise<boolean> {
-    return true;
-  }
 }
 
 class FixedClock extends Clock {
