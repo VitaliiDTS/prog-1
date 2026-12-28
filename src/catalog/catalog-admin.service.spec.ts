@@ -22,6 +22,7 @@ const bistro: AddRestaurantBody = {
   avgPrepMinutes: 25,
   opensAt: '09:30',
   closesAt: '22:00',
+  photo: null,
 };
 
 const setUp = () => {

@@ -32,6 +32,7 @@ export function toRestaurantSummary(
     opensAt: formatTime(restaurant.hours.opensAt),
     closesAt: formatTime(restaurant.hours.closesAt),
     location: { lat: restaurant.location.lat, lng: restaurant.location.lng },
+    photo: restaurant.photo,
     rating: { average: rating.average, count: rating.count },
     delivery: estimate && {
       available: estimate.available,
@@ -76,6 +77,7 @@ function toMenuComponent(component: MenuComponent): MenuComponentDto {
       discountPercent: component.discountPercent,
       weightGrams: component.weightGrams(),
       available: component.isAvailable(),
+      photo: component.photo,
       parts: component.contents().map((part) => ({
         quantity: part.quantity,
         component: toMenuComponent(part.component),
@@ -90,6 +92,7 @@ function toMenuComponent(component: MenuComponent): MenuComponentDto {
     price: component.price().toString(),
     weightGrams: component.weightGrams(),
     available: component.isAvailable(),
+    photo: component.photo,
   };
 }
 

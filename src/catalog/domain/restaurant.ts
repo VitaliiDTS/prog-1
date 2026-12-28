@@ -25,6 +25,7 @@ export interface RestaurantProps {
   avgPrepMinutes: number;
   acceptingOrders: boolean;
   hours: OpeningHours;
+  photo?: string | null;
 }
 
 export class Restaurant {
@@ -40,6 +41,7 @@ export class Restaurant {
   readonly avgPrepMinutes: number;
   readonly acceptingOrders: boolean;
   readonly hours: OpeningHours;
+  readonly photo: string | null;
 
   constructor(props: RestaurantProps) {
     if (
@@ -72,6 +74,7 @@ export class Restaurant {
     this.avgPrepMinutes = props.avgPrepMinutes;
     this.acceptingOrders = props.acceptingOrders;
     this.hours = props.hours;
+    this.photo = props.photo ?? null;
   }
 
   isOpenAt(minuteOfDay: number): boolean {

@@ -15,6 +15,15 @@ const price = money.refine((amount) => amount.kop > 0, 'Must be more than 0');
 const name = z.string().trim().min(1, 'Enter a name').max(100);
 const description = z.string().trim().max(500);
 
+const photo = z
+  .string()
+  .max(60)
+  .regex(
+    /^[a-z0-9]+(-[a-z0-9]+)*$/,
+    'Expected a photo name such as greek-salad',
+  )
+  .nullable();
+
 function differ(values: readonly string[]): boolean {
   return new Set(values).size === values.length;
 }
@@ -40,10 +49,12 @@ const restaurant = z.object({
   avgPrepMinutes: z.int().min(1).max(180),
   opensAt: time,
   closesAt: time,
+  photo,
 });
 
 export const addRestaurantSchema = restaurant.extend({
   description: description.default(''),
+  photo: photo.default(null),
 });
 
 export const editRestaurantSchema = restaurant
@@ -82,6 +93,7 @@ export const addDishSchema = z.discriminatedUnion('type', [
     type: z.literal('ITEM'),
     ...placed,
     description: description.default(''),
+    photo: photo.default(null),
     price,
     weightGrams: weightGrams.default(null),
   }),
@@ -89,6 +101,7 @@ export const addDishSchema = z.discriminatedUnion('type', [
     type: z.literal('COMBO'),
     ...placed,
     description: description.default(''),
+    photo: photo.default(null),
     discountPercent: discountPercent.default(0),
     parts,
   }),
@@ -98,6 +111,7 @@ export const editDishSchema = z
   .object({
     ...placed,
     description,
+    photo,
     available: z.boolean(),
     price,
     weightGrams,

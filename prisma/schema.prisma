@@ -84,6 +84,7 @@ model Restaurant {
   isOpen           Boolean             @default(true) @map("is_open")
   opensMinute      Int                 @default(0) @map("opens_minute") @db.SmallInt
   closesMinute     Int                 @default(0) @map("closes_minute") @db.SmallInt
+  photo            String?
   createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   cuisines         RestaurantCuisine[]
   sections         MenuSection[]
@@ -130,6 +131,7 @@ model MenuComponent {
   discountPercent Int               @default(0) @map("discount_percent") @db.SmallInt
   available       Boolean           @default(true)
   position        Int               @default(0)
+  photo           String?
   restaurant      Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   section         MenuSection?      @relation(fields: [sectionId], references: [id], onDelete: SetNull)
   parts           ComboComponent[]  @relation("ComboParts")

@@ -97,13 +97,14 @@ export class PrismaCatalogEditor extends CatalogEditor {
   }
 
   async addComponent(restaurantId: string, draft: MenuDraft): Promise<string> {
-    const { sectionId, name, description } = draft;
+    const { sectionId, name, description, photo } = draft;
     const { id } = await this.prisma.menuComponent.create({
       data: {
         restaurantId,
         sectionId,
         name,
         description,
+        photo,
         type: draft.type,
         position: await this.endOf(sectionId),
         ...(draft.type === 'ITEM'

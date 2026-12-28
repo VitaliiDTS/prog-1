@@ -33,6 +33,7 @@ describe('restaurant forms', () => {
     expect(body.name).toBe('Bistro');
     expect(body.description).toBe('');
     expect(body.minOrder.toString()).toBe('150.00');
+    expect(body.photo).toBeNull();
   });
 
   it.each([
@@ -47,6 +48,7 @@ describe('restaurant forms', () => {
     ['deliveryRadiusKm', { deliveryRadiusKm: 0 }],
     ['avgPrepMinutes', { avgPrepMinutes: 1.5 }],
     ['opensAt', { opensAt: '24:00' }],
+    ['photo', { photo: '../secret.png' }],
   ])('refuses a wrong %s', (field, change) => {
     expect(
       problems(addRestaurantSchema.safeParse({ ...bistro, ...change })),

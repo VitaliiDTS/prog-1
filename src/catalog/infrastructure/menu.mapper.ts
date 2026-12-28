@@ -15,6 +15,7 @@ export interface MenuComponentRow {
   discountPercent: number;
   available: boolean;
   position: number;
+  photo?: string | null;
   parts: { componentId: string; qty: number }[];
 }
 
@@ -73,6 +74,7 @@ function toItem(row: MenuComponentRow): MenuItem {
     price: Money.parse(row.price),
     weightGrams: row.weightGrams,
     available: row.available,
+    photo: row.photo,
   });
 }
 
@@ -86,6 +88,7 @@ function toCombo(
     description: row.description,
     discountPercent: row.discountPercent,
     available: row.available,
+    photo: row.photo,
   });
   for (const part of row.parts) {
     combo.add(toComponent(part.componentId), part.qty);

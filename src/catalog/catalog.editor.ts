@@ -15,6 +15,7 @@ export interface RestaurantDraft {
   readonly avgPrepMinutes: number;
   readonly opensMinute: number;
   readonly closesMinute: number;
+  readonly photo: string | null;
 }
 
 export interface RestaurantChange extends Partial<RestaurantDraft> {
@@ -30,6 +31,7 @@ interface ComponentDraft {
   readonly sectionId: string;
   readonly name: string;
   readonly description: string;
+  readonly photo: string | null;
 }
 
 export interface DishDraft extends ComponentDraft {

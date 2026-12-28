@@ -78,6 +78,7 @@ export class PrismaCatalogRepository extends CatalogRepository {
       discountPercent: component.discountPercent,
       available: component.available,
       position: component.position,
+      photo: component.photo,
       parts: component.parts.map((part) => ({
         componentId: part.componentId,
         qty: part.qty,
@@ -126,5 +127,6 @@ function toRestaurant(row: RestaurantRow): Restaurant {
     avgPrepMinutes: row.avgPrepMinutes,
     acceptingOrders: row.isOpen,
     hours: new OpeningHours(row.opensMinute, row.closesMinute),
+    photo: row.photo,
   });
 }

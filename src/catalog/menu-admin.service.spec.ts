@@ -50,6 +50,7 @@ const stew: AddDishBody = {
   description: '',
   price: Money.parse('180'),
   weightGrams: 350,
+  photo: 'stew',
 };
 
 const dinner: AddDishBody = {
@@ -59,6 +60,7 @@ const dinner: AddDishBody = {
   description: '',
   discountPercent: 10,
   parts: [{ componentId: 'soup', quantity: 2 }],
+  photo: null,
 };
 
 describe('MenuAdminService', () => {

@@ -35,6 +35,7 @@ const bistro = {
   avgPrepMinutes: 25,
   opensAt: '09:00',
   closesAt: '22:00',
+  photo: 'pizza-ham',
 };
 
 describe('Catalog admin (e2e, seeded database)', () => {
@@ -131,6 +132,7 @@ describe('Catalog admin (e2e, seeded database)', () => {
       closesAt: '22:00',
       location: { lat: 49.8419, lng: 24.0315 },
       acceptingOrders: false,
+      photo: 'pizza-ham',
       menu: [],
     });
   });
@@ -189,6 +191,7 @@ describe('Catalog admin (e2e, seeded database)', () => {
       name: 'Soup',
       price: '95.50',
       weightGrams: 300,
+      photo: 'borscht',
     });
     stewId = await add(dishes, {
       type: 'ITEM',
@@ -230,6 +233,20 @@ describe('Catalog admin (e2e, seeded database)', () => {
       weightGrams: 650,
     });
     expect((await find(feastId)).price).toBe('495.90');
+    expect((await find(soupId)).photo).toBe('borscht');
+    expect((await find(stewId)).photo).toBeNull();
+  });
+
+  it('takes a photo away again', async () => {
+    await asAdmin('patch', `dishes/${soupId}`)
+      .send({ photo: null })
+      .expect(204);
+    await asAdmin('patch', `restaurants/${restaurantId}`)
+      .send({ photo: null })
+      .expect(204);
+
+    expect((await find(soupId)).photo).toBeNull();
+    expect((await open()).photo).toBeNull();
   });
 
   it('refuses a section or a part from another restaurant', async () => {
