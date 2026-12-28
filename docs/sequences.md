@@ -10,7 +10,6 @@ sequenceDiagram
   participant API as OrderingController
   participant F as CheckoutFacade
   participant CAT as CatalogService
-  participant GEO as RoutingService
   participant L as LoyaltyService
   participant P as PriceCalculator chain
   participant R as OrderRepository
@@ -22,8 +21,7 @@ sequenceDiagram
   API->>F: quote(request, customerId)
   F->>CAT: findForOrdering(restaurantId)
   CAT-->>F: restaurant, dishes, prices
-  F->>GEO: route(restaurant, address)
-  GEO-->>F: road km, minutes
+  F->>F: estimates the road, straight line x 1.3
   F->>L: statusFor(customerId)
   L-->>F: points, regular, plus
   F->>P: calculate(context) for each option
@@ -51,6 +49,8 @@ sequenceDiagram
   API->>E: publish(order.status-changed)
   E-->>C: a notification appears
 ```
+
+The price uses an estimate of the road on purpose: it is fast, it needs no outside service, and the customer pays the same whether OSRM answers or not. The real road from OSRM is only for the map.
 
 The price is worked out twice on purpose: once for the quote the customer sees, and once from the database when the order is created, so a changed price in the browser cannot reach the order.
 

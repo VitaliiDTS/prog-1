@@ -75,7 +75,7 @@ flowchart LR
   S --- UC8
   UC7 --- B
   UC14 --- B
-  UC5 --- M
+  UC8 --- M
   UC3 --- M
   UC19 --- M
 

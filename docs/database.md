@@ -64,7 +64,7 @@ erDiagram
   combo_components {
     uuid combo_id FK
     uuid component_id FK
-    smallint qty
+    int qty
   }
   orders {
     uuid id PK
@@ -87,7 +87,7 @@ erDiagram
     uuid component_id FK
     text name
     decimal unit_price
-    smallint quantity
+    int quantity
   }
   order_adjustments {
     uuid id PK

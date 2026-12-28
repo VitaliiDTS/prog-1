@@ -1,11 +1,11 @@
 # The design patterns
 
-Nine GoF patterns, each one because the code is better with it. The colours follow the [legend](README.md#the-colour-legend-of-the-class-diagrams): one pattern, one colour, ordinary classes white.
+Nine GoF patterns, each one because the code is better with it. All of them on one picture: [class-diagram.md](class-diagram.md). The colours follow the [legend](README.md#the-colour-legend-of-the-class-diagrams): one pattern, one colour, ordinary classes white.
 
 | Pattern | Where | What it solves | Without it |
 | --- | --- | --- | --- |
 | Composite | `catalog/domain` | A combo meal is a dish made of dishes, priced and checked like any other | A second code path for combos everywhere a dish is used |
-| Facade | `ordering/checkout.facade.ts` | One entry to validation, the route, the price, the loyalty and the payment | The controller would orchestrate five subsystems |
+| Facade | `ordering/checkout.facade.ts` | One entry to the catalog, the rules, the price, the loyalty and the payment | The controller would orchestrate five subsystems |
 | Builder | `ordering/domain/order.ts` | An order has 11 parts and invariants ("pickup means no address") | A constructor with eleven arguments and checks spread around |
 | State | `ordering/domain/order.ts` | Nine statuses and eleven actions; each state allows only what makes sense | A 99-cell switch repeated for every action |
 | Strategy | `ordering/domain/delivery-option.ts`, `ordering/payment-strategies.ts` | Delivery and payment are chosen by the customer and differ in price, time and flow | `if (type === 'EXPRESS')` in the price, the ETA and the checkout |
@@ -173,13 +173,15 @@ classDiagram
   style PaymentStrategy fill:#a8c8f0
   style CardOnlinePayment fill:#a8c8f0
   style CashOnDelivery fill:#a8c8f0
+  style PriceCalculator fill:#d4b8f0
+  style BasePriceCalculator fill:#d4b8f0
   style PriceCalculatorDecorator fill:#d4b8f0
   style RegularCustomerDiscount fill:#d4b8f0
   style FreeStandardDelivery fill:#d4b8f0
   style PointsPayment fill:#d4b8f0
 ```
 
-**Facade.** `CheckoutFacade` is the only thing the controller talks to. It asks the catalog for a priced snapshot of the cart, the geo module for the road distance, the validator for the rules, the decorator chain for the price, the loyalty for the customer's status, the builder for the order and a payment strategy for the money. It decides the order of the steps; the rules themselves live in the subsystems. What happens after that, the payment and the lifecycle, belongs to `OrderingService`.
+**Facade.** `CheckoutFacade` is the only thing the controller talks to. It asks the catalog for a priced snapshot of the cart, the validator for the rules, the decorator chain for the price, the loyalty for the customer's status, the builder for the order and a payment strategy for the money. It decides the order of the steps; the rules themselves live in the subsystems. What happens after that, the payment and the lifecycle, belongs to `OrderingService`.
 
 **Builder.** `Order.builder()` returns an `OrderBuilder`, and `build()` is where the invariants are checked — a delivery order needs an address, a pickup order must not have one, there has to be at least one line. The order's fields are readonly afterwards, and the status only moves through the state classes.
 
@@ -262,10 +264,13 @@ classDiagram
   MonobankGatewayAdapter --> MonobankApi
   MockBankGatewayAdapter --> MockBankApi
 
+  style Router fill:#fff2a8
   style OsrmRouter fill:#fff2a8
-  style StraightLineRouter fill:#fff2a8
+  style PaymentGateway fill:#fff2a8
   style MonobankGatewayAdapter fill:#fff2a8
   style MockBankGatewayAdapter fill:#fff2a8
+  style MonobankApi fill:#fff2a8
+  style MockBankApi fill:#fff2a8
 ```
 
 `OsrmRouter` turns `[lng, lat]`, metres and seconds into a `Route` of `GeoPoint`s, kilometres and minutes, and gives up after 2.5 seconds. When `OSRM_URL` is empty or OSRM fails, `RoutingService` falls back to `StraightLineRouter`, which draws the straight line times 1.3 — the app runs with no external service at all. 
