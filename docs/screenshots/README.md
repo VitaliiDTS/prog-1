@@ -13,7 +13,7 @@ Taken from the running app at 1280 px against the seeded local database, except 
 | `07-checkout.jpg` | Checkout: the three delivery options and a price with the Leleka Plus and points lines (Decorator) |
 | `08-checkout-points.jpg` | The points section and the payment choice (Strategy) |
 | `09-test-bank.jpg` | The built-in test bank, used when there is no monobank token |
-| `10-order-placed.jpg` | The order right after payment: the map, the price and the timeline |
+| `10-order-placed.jpg` | An order just sent to the restaurant: the map, the price and the timeline |
 | `11-order-ready.jpg` | The same order at `READY` |
 | `12-not-found.jpg` | The 404 page — also what a customer sees at `/admin` |
 | `13-loading.jpg` | The loading skeleton |
