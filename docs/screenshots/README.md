@@ -33,4 +33,4 @@ Taken from the running app at 1280 px against the seeded local database, except 
 | `27-unpaid-order.jpg` | An order that waits for its payment |
 | `28-admin-restaurant-details.jpg` | The form of a restaurant: photo, address, cuisines |
 | `29-admin-combo.jpg` | A combo meal built from dishes, with the price it gets (Composite) |
-| `30-admin-photos.jpg` | Choosing a photo for a restaurant |
+| `30-admin-photos.jpg` | Choosing a photo for a dish, a combo or a restaurant |
