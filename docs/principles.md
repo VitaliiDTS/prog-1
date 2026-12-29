@@ -1,4 +1,4 @@
-# GRASP and SOLID in this code
+# GRASP, SOLID, DRY, KISS and YAGNI in this code
 
 ## GRASP
 
@@ -36,10 +36,18 @@
 
 The unit tests bind their own fakes instead, which is why 307 of them run with no database at all.
 
+## DRY, KISS and YAGNI
+
+**DRY.** One rule lives in one place. `standardDeliveryFee()` is used by the catalog (`Restaurant.estimateDelivery()`), `StandardDelivery` and `ExpressDelivery`; `CheckoutFacade.quote()` and `CheckoutFacade.placeOrder()` take the price from the same private `price()` method, so the cart and the order can never disagree.
+
+**KISS.** The simplest thing that does the job. `DomainEvents` is a map of handlers inside one process, not a message broker; `OrderValidator` is one class with two methods, not a chain of handlers.
+
+**YAGNI.** Nothing is built before it is needed. There are no microservices, no CQRS and no courier app, because the assignment does not ask for them. The list below is the same principle in detail.
+
 ## What was deliberately left simple
 
 - No CQRS, no event sourcing, no hexagonal ports between modules: the dependency rules already keep the direction straight.
 - No Singleton: a Nest provider is one instance per application anyway, and the tests can replace it.
 - No Chain of Responsibility for the checkout rules: there are five, they always all run, and `OrderValidator` with two methods says that more plainly.
 - The payment is charged at once and returned on a cancellation. Holding the money and capturing it on delivery would be closer to a large service, but it adds one more state to every payment.
-- The server asks the bank about open payments instead of waiting for a webhook. A webhook needs a public address, and this project runs on localhost.
+- The server asks the bank about open payments instead of waiting for a webhook. A webhook needs a public address, and the project also has to work on localhost.

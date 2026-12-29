@@ -10,7 +10,7 @@ Design notes for the course project. The class diagram of the whole system is an
 | [patterns.md](patterns.md) | The nine GoF patterns: a class diagram per module, the problem each one solves and where it lives |
 | [sequences.md](sequences.md) | Checkout, the refund and live tracking, step by step |
 | [database.md](database.md) | The ER diagram and the tables |
-| [principles.md](principles.md) | GRASP and SOLID against concrete classes |
+| [principles.md](principles.md) | GRASP, SOLID, DRY, KISS and YAGNI against concrete classes |
 | [deploy.md](deploy.md) | Putting the database, the API and the web app on Railway |
 | [screenshots/](screenshots) | The screens of the running app |
 
