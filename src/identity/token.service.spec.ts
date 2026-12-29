@@ -16,7 +16,7 @@ function tokenService(jwtSecret = secret): TokenService {
 }
 
 describe('TokenService', () => {
-  const user = { id: randomUUID(), role: 'courier' as const };
+  const user = { id: randomUUID(), role: 'admin' as const };
 
   afterEach(() => {
     vi.useRealTimers();

@@ -5,7 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 
-export const ROLES = ['customer', 'courier', 'admin'] as const;
+export const ROLES = ['customer', 'admin'] as const;
 
 export type Role = (typeof ROLES)[number];
 

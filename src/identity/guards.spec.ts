@@ -19,7 +19,7 @@ class Routes {
 
   closed(): void {}
 
-  @Roles('admin', 'courier')
+  @Roles('admin')
   staffOnly(): void {}
 }
 
@@ -107,7 +107,7 @@ describe('RolesGuard', () => {
 
   it('allows a listed role', () => {
     expect(
-      staffOnly({ headers: {}, user: { id: randomUUID(), role: 'courier' } }),
+      staffOnly({ headers: {}, user: { id: randomUUID(), role: 'admin' } }),
     ).toBe(true);
   });
 

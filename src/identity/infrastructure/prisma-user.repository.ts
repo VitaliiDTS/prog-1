@@ -18,13 +18,11 @@ const RECORD_NOT_FOUND = 'P2025';
 
 const toRole: Record<UserRole, Role> = {
   CUSTOMER: 'customer',
-  COURIER: 'courier',
   ADMIN: 'admin',
 };
 
 const toUserRole: Record<Role, UserRole> = {
   customer: 'CUSTOMER',
-  courier: 'COURIER',
   admin: 'ADMIN',
 };
 
