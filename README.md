@@ -46,7 +46,7 @@ Open <http://localhost:3001/api/health>. You should see `{"status":"ok", ...}`.
 
 Then try the catalog: <http://localhost:3001/api/restaurants?lat=49.8419&lng=24.0315&sort=eta>.
 
-The seed also creates an admin from `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` in `.env`. Before you deploy anywhere, replace `JWT_SECRET` with a random value, for example from `openssl rand -base64 48`.
+The seed also creates an admin from `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` in `.env`. Before you deploy anywhere, replace `JWT_SECRET` with a random value, for example from `openssl rand -base64 48`. [docs/deploy.md](docs/deploy.md) shows how to put the whole system on Railway.
 
 Mailpit inbox: <http://localhost:8025>.
 
@@ -65,10 +65,12 @@ To run the web app as well, follow the README in [prog-1-front](https://github.c
 | `npm run lint` | oxlint |
 | `npm run depcruise` | Module boundary check |
 | `npm run build` | Production build into `dist/` |
+| `npm start` | Starts the production build |
 | `npm run db:deploy` | Applies migrations to the database |
 | `npm run db:migrate` | Creates a migration after a schema change |
 | `npm run db:check` | Fails if the migrations and `schema.prisma` disagree |
 | `npm run db:seed` | Adds fifteen real restaurants in Lviv and the admin. Safe to run again: a restaurant that is already there is kept with its orders and only gets the photos it is missing |
+| `npm run db:release` | `db:deploy` and then `db:seed`, for a server |
 | `npm run db:studio` | Opens Prisma Studio |
 
 CI runs the same checks (`.github/workflows/ci.yml`).

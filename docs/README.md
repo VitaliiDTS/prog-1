@@ -11,6 +11,7 @@ Design notes for the course project. The class diagram of the whole system is an
 | [sequences.md](sequences.md) | Checkout, the refund and live tracking, step by step |
 | [database.md](database.md) | The ER diagram and the tables |
 | [principles.md](principles.md) | GRASP and SOLID against concrete classes |
+| [deploy.md](deploy.md) | Putting the database, the API and the web app on Railway |
 | [screenshots/](screenshots) | The screens of the running app |
 
 The two READMEs cover running the project: [the API](../README.md) and [the web app](https://github.com/VitaliiDTS/prog-1-front#readme).
