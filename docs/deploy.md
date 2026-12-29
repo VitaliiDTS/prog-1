@@ -32,11 +32,14 @@ WEB_ORIGIN=https://${{web.RAILWAY_PUBLIC_DOMAIN}}
 JWT_SECRET=<the random secret>
 SEED_ADMIN_EMAIL=<the admin's email>
 SEED_ADMIN_PASSWORD=<the admin's password>
+OSRM_URL=https://router.project-osrm.org
 ```
 
 `npm run db:release` applies the migrations and then runs the seed before every deploy. The seed keeps the restaurants that are already there, but it finds them by name: a restaurant that the admin renamed is added again under its old name. It also sets the admin's password back to `SEED_ADMIN_PASSWORD`.
 
 `MONOBANK_TOKEN` is optional. Without it the built-in test bank takes the payments. With it the payments go through monobank in test mode. A personal monobank token can also read the owner's accounts, so add it only for a demonstration and remove it afterwards.
+
+`OSRM_URL` is optional too. With it the courier follows the streets, without it the map shows a straight line.
 
 Do not set `PORT`: Railway sets it.
 

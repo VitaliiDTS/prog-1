@@ -8,7 +8,9 @@ describe('RoutingService', () => {
   const to = new GeoPoint(49.845, 24.03);
 
   const settings = (url: string) =>
-    ({ get: () => url }) as unknown as ConfigService<Env, true>;
+    ({
+      get: (key: keyof Env) => (key === 'OSRM_URL' ? url : 'Leleka/0.1 (test)'),
+    }) as unknown as ConfigService<Env, true>;
 
   afterEach(() => {
     vi.unstubAllGlobals();

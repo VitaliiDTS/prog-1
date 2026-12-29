@@ -10,6 +10,7 @@ export default defineConfig({
     env: {
       ORDER_AUTO_PROGRESS: 'false',
       MONOBANK_TOKEN: '',
+      OSRM_URL: '',
       PAYMENT_CHECK_SECONDS: '0',
     },
   },

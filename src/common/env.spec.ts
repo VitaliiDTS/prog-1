@@ -18,7 +18,7 @@ describe('validateEnv', () => {
       PAYMENT_CHECK_SECONDS: 5,
       OSRM_URL: '',
       NOMINATIM_URL: 'https://nominatim.openstreetmap.org',
-      NOMINATIM_USER_AGENT: 'Leleka/0.1 (course project)',
+      OSM_USER_AGENT: 'Leleka/0.1 (course project)',
     });
   });
 

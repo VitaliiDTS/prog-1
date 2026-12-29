@@ -4,7 +4,7 @@ import { OsrmRouter } from './osrm.router.js';
 describe('OsrmRouter', () => {
   const from = new GeoPoint(49.8355, 24.0143);
   const to = new GeoPoint(49.845, 24.03);
-  const router = new OsrmRouter('http://osrm.test');
+  const router = new OsrmRouter('http://osrm.test', 'Leleka/0.1 (test)');
 
   const answer = (body: unknown, ok = true) =>
     vi.fn().mockResolvedValue({
@@ -42,6 +42,9 @@ describe('OsrmRouter', () => {
     expect(url).toContain('/route/v1/driving/24.0143,49.8355;24.03,49.845');
     expect(url).toContain('geometries=geojson');
     expect(url).toContain('overview=full');
+    expect(fetch.mock.calls[0][1]).toMatchObject({
+      headers: { 'user-agent': 'Leleka/0.1 (test)' },
+    });
     expect(route.km).toBeCloseTo(2.4, 5);
     expect(route.minutes).toBeCloseTo(6, 5);
     expect(route.points).toHaveLength(3);

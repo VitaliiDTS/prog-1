@@ -16,7 +16,8 @@ export class RoutingService extends Router {
   constructor(config: ConfigService<Env, true>) {
     super();
     const url = config.get('OSRM_URL', { infer: true });
-    this.osrm = url === '' ? null : new OsrmRouter(url);
+    const userAgent = config.get('OSM_USER_AGENT', { infer: true });
+    this.osrm = url === '' ? null : new OsrmRouter(url, userAgent);
   }
 
   async route(from: GeoPoint, to: GeoPoint): Promise<Route> {

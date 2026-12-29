@@ -15,10 +15,7 @@ export const envSchema = z.object({
     .string()
     .min(1)
     .default('https://nominatim.openstreetmap.org'),
-  NOMINATIM_USER_AGENT: z
-    .string()
-    .min(1)
-    .default('Leleka/0.1 (course project)'),
+  OSM_USER_AGENT: z.string().min(1).default('Leleka/0.1 (course project)'),
 });
 
 export type Env = z.infer<typeof envSchema>;

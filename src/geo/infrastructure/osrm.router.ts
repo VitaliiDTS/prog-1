@@ -21,7 +21,10 @@ const answerSchema = z.object({
 });
 
 export class OsrmRouter extends Router {
-  constructor(private readonly baseUrl: string) {
+  constructor(
+    private readonly baseUrl: string,
+    private readonly userAgent: string,
+  ) {
     super();
   }
 
@@ -31,6 +34,7 @@ export class OsrmRouter extends Router {
     url.searchParams.set('overview', 'full');
     url.searchParams.set('geometries', 'geojson');
     const response = await fetch(url, {
+      headers: { 'user-agent': this.userAgent },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!response.ok) {

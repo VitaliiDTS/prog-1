@@ -30,7 +30,7 @@ export class PlacesService {
   ) {
     this.api = new NominatimApi(
       config.get('NOMINATIM_URL', { infer: true }),
-      config.get('NOMINATIM_USER_AGENT', { infer: true }),
+      config.get('OSM_USER_AGENT', { infer: true }),
     );
   }
 
