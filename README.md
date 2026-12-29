@@ -9,6 +9,8 @@ The project lives in two repositories:
 | **prog-1** (this one) | NestJS REST API, database, local infrastructure |
 | [prog-1-front](https://github.com/VitaliiDTS/prog-1-front) | Next.js web app |
 
+The live site: <https://web-production-c02e4af5.up.railway.app>. It runs on a Railway trial, so it may be switched off later; the steps below start everything on your own computer.
+
 The design notes — use cases, architecture, the class diagram of the whole system, the nine GoF patterns, the sequence and ER diagrams, GRASP and SOLID, and the screenshots — are in [docs/](docs).
 
 ## Tech stack
@@ -197,7 +199,7 @@ An order walks through `PENDING_PAYMENT` → `PLACED` → `ACCEPTED` → `PREPAR
 
 A customer may cancel while the order waits for its payment, is placed or is accepted; from `PREPARING` on only an admin may, because the food is already being cooked. A card payment goes back to the card when the order is cancelled or rejected; a cash order never charged anything.
 
-Every move publishes one domain event. The subscribers are independent: notifications write an in-app message, the demo progression schedules the next move, and later stages (delivery, loyalty) listen to the same event. A failing subscriber is logged and does not break the others or the request.
+Every move publishes one domain event. The six subscribers are independent: notifications write an in-app message, the demo progression schedules the next move, the delivery starts the courier, the loyalty rewards count the points, the payments return the money, and the open order page gets the new status. A failing subscriber is logged and does not break the others or the request.
 
 For the demo the restaurant answers by itself: the order is accepted about four seconds after it is placed, the kitchen starts cooking four seconds later, and cooking takes the restaurant's average preparation time. The last leg belongs to the courier: once the order is `DELIVERING`, the `delivery` module rides the real route and marks the order delivered when it arrives. One order minute is `ORDER_MINUTE_SECONDS` real seconds (2 by default), so a whole order finishes in about a minute. Set `ORDER_AUTO_PROGRESS=false` to switch the progression off and move the statuses by hand; the e2e tests run with it off. A pickup order stops at `READY` and waits for the customer.
 
@@ -211,7 +213,9 @@ When an order turns `DELIVERING`, the `delivery` module asks the `geo` module fo
 
 A route between two points comes from a `Router` port. The OSRM adapter asks a routing server for the real road geometry; when `OSRM_URL` is empty or OSRM does not answer in time, the straight-line router takes over with the same 1.3 detour factor the delivery estimates use, so the app always works without OSRM.
 
-#### A real routing server, if you want one
+`.env.example` points `OSRM_URL` at the public demo server of the OSRM project. It is free for light use and promises nothing, so the API remembers the route of an order instead of asking again, names itself with `OSM_USER_AGENT` and the map credits OSRM. The automated tests never call it.
+
+#### Your own routing server, if you want one
 
 OSRM is in `compose.yml` behind the `osrm` profile, so it never starts by accident. Preparing its data takes one evening of disk and patience:
 
@@ -227,9 +231,9 @@ docker compose run --rm --entrypoint osrm-customize osrm /data/lviv.osrm
 docker compose --profile osrm up -d osrm
 ```
 
-Then put `OSRM_URL=http://localhost:5000` in `.env` and restart the API. Without osmium you can run the same three steps on the whole Ukraine file, but it needs much more memory and time. The `osrm/` folder is not in the repository.
+Then change `OSRM_URL` in `.env` to `http://localhost:5000` and restart the API. Without osmium you can run the same three steps on the whole Ukraine file, but it needs much more memory and time. The `osrm/` folder is not in the repository.
 
-Address search goes through the backend, never from the browser: `GET /api/places?q=...` asks Nominatim inside a Lviv bounding box, sends a proper `User-Agent` from `NOMINATIM_USER_AGENT`, keeps at least 1.1 seconds between calls and caches every answer for an hour, as the Nominatim usage policy asks. It asks for English names, so the results read like the rest of the app, and drops the parts that stayed in Ukrainian.
+Address search goes through the backend, never from the browser: `GET /api/places?q=...` asks Nominatim inside a Lviv bounding box, sends a proper `User-Agent` from `OSM_USER_AGENT`, keeps at least 1.1 seconds between calls and caches every answer for an hour, as the Nominatim usage policy asks. It asks for English names, so the results read like the rest of the app, and drops the parts that stayed in Ukrainian.
 
 ### Catalog data
 
@@ -267,8 +271,10 @@ src/
 ├─ geo/               routes and address search
 ├─ delivery/          the courier on its way
 ├─ payment/           the payment gateway port, the monobank and test bank adapters
+├─ loyalty/           points, regular customers, Leleka Plus
 ├─ ordering/          cart quotes, checkout, orders and their lifecycle
-└─ notification/      in-app notifications for order statuses
+├─ notification/      in-app notifications for order statuses
+└─ review/            reviews and ratings
 prisma/
 ├─ schema.prisma
 ├─ migrations/
@@ -311,4 +317,4 @@ Inside a module: `*.controller.ts` → `*.service.ts` and facades → `domain/` 
 - [x] **v0.6** Delivery and live tracking
 - [x] Customer account and loyalty
 - [x] **v0.8** Admin panel
-- [ ] **v1.0** Integration tests and API docs
+- [x] **v1.0** End-to-end tests, documentation and deployment

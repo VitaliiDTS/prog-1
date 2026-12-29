@@ -79,4 +79,4 @@ Three ways, in order of preference:
 
 ## Running it
 
-Everything is in the API README: Docker Compose for PostgreSQL and Mailpit, `npm run db:migrate`, `npm run db:seed`, `npm run start:dev`, and the same checks CI runs — typecheck, lint, depcruise, db:check, unit tests, e2e tests, build.
+Everything is in the API README: Docker Compose for PostgreSQL and Mailpit, `npm run db:deploy`, `npm run db:seed`, `npm run start:dev`, and the same checks CI runs — typecheck, lint, depcruise, db:check, unit tests, e2e tests, build.
