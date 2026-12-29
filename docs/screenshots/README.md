@@ -20,8 +20,8 @@ Taken from the running app at 1280 px against the seeded local database, except 
 | `14-delivered-review.jpg` | A delivered order with the review form |
 | `15-minimum-order.jpg` | Checkout below the restaurant's minimum order, with the submit button disabled |
 | `16-notifications.jpg` | The notifications panel after a full order |
-| `17-account.jpg` | The account page: points, the regular-customer discount, Leleka Plus, profile and favourites |
-| `18-loyalty.jpg` | Points, the regular-customer status, Leleka Plus and the ledger |
+| `17-account.jpg` | The account page: points, the way to the regular-customer discount, the Leleka Plus card, profile and favourites |
+| `18-loyalty.jpg` | The same page with the points history open |
 | `19-courier-on-the-map.jpg` | The courier moving along the route (the green marker) |
 | `20-admin-board.jpg` | The admin board with a live order and the steps it can take |
 | `21-admin-restaurants.jpg` | The restaurants: adding one, pausing, changing the hours |
